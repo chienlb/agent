@@ -1,0 +1,57 @@
+import { envSchema } from './env.validation.js';
+
+const validEnv = {
+  DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/trace',
+  REDIS_URL: 'redis://localhost:6379',
+  JWT_SECRET: 'test-jwt-secret-at-least-32-characters',
+};
+
+describe('envSchema', () => {
+  it('applies defaults and treats blank provider keys as unset', () => {
+    const env = envSchema.parse({
+      ...validEnv,
+      OPENAI_API_KEY: '',
+    });
+
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3000);
+    expect(env.JWT_EXPIRES_IN).toBe('15m');
+    expect(env.OPENAI_API_KEY).toBeUndefined();
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+    expect(env.GROQ_API_KEY).toBeUndefined();
+  });
+
+  it('coerces PORT from a string', () => {
+    const env = envSchema.parse({ ...validEnv, PORT: '4100' });
+
+    expect(env.PORT).toBe(4100);
+  });
+
+  it('rejects a JWT secret shorter than 32 characters', () => {
+    const result = envSchema.safeParse({
+      ...validEnv,
+      JWT_SECRET: 'too-short',
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a missing database url', () => {
+    const result = envSchema.safeParse({
+      REDIS_URL: validEnv.REDIS_URL,
+      JWT_SECRET: validEnv.JWT_SECRET,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a missing redis url', () => {
+    const result = envSchema.safeParse({
+      DATABASE_URL: validEnv.DATABASE_URL,
+      JWT_SECRET: validEnv.JWT_SECRET,
+    });
+
+    expect(result.success).toBe(false);
+  });
+});

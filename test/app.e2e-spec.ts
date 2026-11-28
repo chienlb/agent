@@ -3,6 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { PrismaService } from './../src/infrastructure/database/prisma.service.js';
+import { RedisService } from './../src/infrastructure/redis/redis.service.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -10,7 +12,18 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({
+        $connect: async () => undefined,
+        $disconnect: async () => undefined,
+      })
+      .overrideProvider(RedisService)
+      .useValue({
+        connect: async () => undefined,
+        quit: async () => undefined,
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
