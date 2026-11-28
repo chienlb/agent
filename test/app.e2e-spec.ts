@@ -29,11 +29,37 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('/ (GET)', async () => {
+    const response = await request(app.getHttpServer()).get('/').expect(200);
+
+    expect(response.body).toMatchObject({
+      success: true,
+      data: 'Hello World!',
+      meta: {
+        geoip: {
+          ip: '127.0.0.1',
+          country: null,
+          region: null,
+          city: null,
+          timezone: null,
+          latitude: null,
+          longitude: null,
+        },
+      },
+    });
+  });
+
+  it('GET /missing returns the error envelope', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/missing')
+      .expect(404);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      statusCode: 404,
+      meta: { geoip: { ip: '127.0.0.1', country: null } },
+    });
+    expect(typeof response.body.message).toBe('string');
   });
 
   afterEach(async () => {
