@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
@@ -47,6 +47,25 @@ describe('AppController (e2e)', () => {
         },
       },
     });
+  });
+
+  it('logs GET / in the language of Accept-Language', async () => {
+    const messages: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, 'log').mockImplementation((message) => {
+      messages.push(String(message));
+    });
+
+    await request(app.getHttpServer())
+      .get('/')
+      .set('Accept-Language', 'vi')
+      .expect(200);
+
+    expect(
+      messages.some((message) =>
+        /^Yêu cầu hoàn tất: GET \/ 200 \(\d+ms\)$/.test(message),
+      ),
+    ).toBe(true);
+    spy.mockRestore();
   });
 
   it('GET /missing returns the error envelope', async () => {

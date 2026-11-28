@@ -1,0 +1,4 @@
+{
+  "completed": "Request completed: {method} {path} {statusCode} ({durationMs}ms)",
+  "failed": "Request failed: {method} {path} {statusCode} ({durationMs}ms)"
+}

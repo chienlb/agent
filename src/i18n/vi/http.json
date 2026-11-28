@@ -1,0 +1,4 @@
+{
+  "completed": "Yêu cầu hoàn tất: {method} {path} {statusCode} ({durationMs}ms)",
+  "failed": "Yêu cầu thất bại: {method} {path} {statusCode} ({durationMs}ms)"
+}
