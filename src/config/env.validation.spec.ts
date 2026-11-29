@@ -16,6 +16,8 @@ describe('envSchema', () => {
     expect(env.NODE_ENV).toBe('development');
     expect(env.PORT).toBe(3000);
     expect(env.JWT_EXPIRES_IN).toBe('15m');
+    expect(env.CORS_ORIGINS).toEqual([]);
+    expect(env.THROTTLE_LIMIT).toBe(100);
     expect(env.OPENAI_API_KEY).toBeUndefined();
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.GEMINI_API_KEY).toBeUndefined();
@@ -44,6 +46,30 @@ describe('envSchema', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it('parses a comma-separated CORS allowlist', () => {
+    const env = envSchema.parse({
+      ...validEnv,
+      CORS_ORIGINS: 'http://localhost:5173, https://app.example.com',
+    });
+
+    expect(env.CORS_ORIGINS).toEqual([
+      'http://localhost:5173',
+      'https://app.example.com',
+    ]);
+  });
+
+  it('rejects a CORS wildcard or a URL with a path', () => {
+    expect(
+      envSchema.safeParse({ ...validEnv, CORS_ORIGINS: '*' }).success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...validEnv,
+        CORS_ORIGINS: 'https://app.example.com/admin',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects a missing redis url', () => {

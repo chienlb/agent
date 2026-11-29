@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+function isOrigin(value: string): boolean {
+  try {
+    return new URL(value).origin === value;
+  } catch {
+    return false;
+  }
+}
+
 const optionalSecret = z
   .string()
   .optional()
@@ -16,6 +24,18 @@ export const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+
+  CORS_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0),
+    )
+    .pipe(z.array(z.string().refine(isOrigin, 'must be an origin without a path'))),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 
   OPENAI_API_KEY: optionalSecret,
   ANTHROPIC_API_KEY: optionalSecret,

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, Logger } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { configureApp } from './../src/configure-app.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/infrastructure/database/prisma.service.js';
 import { RedisService } from './../src/infrastructure/redis/redis.service.js';
@@ -26,6 +27,7 @@ describe('AppController (e2e)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app, ['http://localhost:5173']);
     await app.init();
   });
 
@@ -47,6 +49,24 @@ describe('AppController (e2e)', () => {
         },
       },
     });
+  });
+
+  it('allows only the configured browser origin', async () => {
+    const allowed = await request(app.getHttpServer())
+      .get('/')
+      .set('Origin', 'http://localhost:5173')
+      .expect(200);
+    const blocked = await request(app.getHttpServer())
+      .get('/')
+      .set('Origin', 'https://evil.example')
+      .expect(200);
+
+    expect(allowed.headers['access-control-allow-origin']).toBe(
+      'http://localhost:5173',
+    );
+    expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
+    expect(allowed.headers['x-content-type-options']).toBe('nosniff');
+    expect(allowed.headers['x-powered-by']).toBeUndefined();
   });
 
   it('logs GET / in the language of Accept-Language', async () => {

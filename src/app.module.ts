@@ -29,6 +29,7 @@ import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { RedisModule } from './infrastructure/redis/redis.module.js';
 import { QueueModule } from './infrastructure/queue/queue.module.js';
 import { StorageModule } from './infrastructure/storage/storage.module.js';
+import { RateLimitModule } from './security/rate-limit/rate-limit.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { WorkersModule } from './workers/workers.module.js';
@@ -51,6 +52,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     CommonModule,
     AuthModule,
+    RateLimitModule,
     UsersModule,
     WorkspacesModule,
     ConversationsModule,
