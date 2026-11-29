@@ -99,6 +99,17 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  it('GET /workspaces/:id/conversations without a token is unauthorized', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/workspaces/11111111-1111-4111-8111-111111111111/conversations')
+      .expect(401);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      statusCode: 401,
+    });
+  });
+
   it('GET /missing returns the error envelope', async () => {
     const response = await request(app.getHttpServer())
       .get('/missing')
