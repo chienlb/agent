@@ -59,6 +59,12 @@ Message có `content` (1 đến 100000 ký tự sau khi trim), `role` (`USER`, `
 
 Reply nhận `{ content, provider? }`, trả 201 với `{ user, assistant, provider }`. Nó lưu message `USER`, gửi lịch sử theo `createdAt` tăng dần, rồi lưu message `ASSISTANT` cùng provider đã trả lời. Mỗi message mới cập nhật `updatedAt` của hội thoại.
 
+## Agent cơ bản
+
+Sau khi áp dụng migration, người dùng đăng nhập có thể tạo agent bằng `POST /agents` với `{ "name", "systemPrompt", "provider" }`, liệt kê bằng `GET /agents` và xem bằng `GET /agents/:id`. Agent thuộc về người tạo.
+
+Gọi `POST /agents/:id/run` với `{ "content": "..." }` để gửi một nhiệm vụ độc lập; kết quả gồm `content` và `provider`. Bước này thực hiện một lần gọi model, chưa lưu run hoặc hỗ trợ tool, memory và hội thoại nhiều lượt.
+
 ## Kiểm tra
 
 ```bash

@@ -9,6 +9,9 @@ const state = {
   messages: [],
   provider: '',
   busy: false,
+  agents: [],
+  agentId: '',
+  agentBusy: false,
 };
 
 const emailInput = document.querySelector('#email');
@@ -30,6 +33,13 @@ document.querySelector('#composer').addEventListener('submit', onReply);
 document.querySelector('#logout').addEventListener('click', onLogout);
 document.querySelector('#tiles').addEventListener('click', onProviderClick);
 document.querySelector('#chips').addEventListener('click', onProviderClick);
+document.querySelector('#agent-form').addEventListener('submit', onCreateAgent);
+document.querySelector('#agent-run-form').addEventListener('submit', onRunAgent);
+document.querySelector('#agent-select').addEventListener('change', (event) => {
+  state.agentId = event.target.value;
+  document.querySelector('#agent-result').hidden = true;
+  renderAgents();
+});
 draft.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -49,6 +59,7 @@ async function boot() {
     state.session.email = me.email;
     saveSession(state.session);
     await loadWorkspaces();
+    await loadAgents().catch(showError);
   } catch (error) {
     state.session = null;
     saveSession(null);
@@ -77,6 +88,7 @@ async function onAuth(event) {
     saveSession(state.session);
     passwordInput.value = '';
     await loadWorkspaces();
+    await loadAgents().catch(showError);
   } catch (error) {
     showError(error);
   }
@@ -91,6 +103,9 @@ async function onLogout() {
   state.conversations = [];
   state.conversationId = null;
   state.messages = [];
+  state.agents = [];
+  state.agentId = '';
+  document.querySelector('#agent-result').hidden = true;
   saveSession(null);
   render();
   if (!refreshToken) {
@@ -120,6 +135,71 @@ async function onCreateWorkspace(event) {
     showError(error);
     render();
   }
+}
+
+async function loadAgents() {
+  state.agents = await api('/agents', { auth: true });
+  if (!state.agents.some((agent) => agent.id === state.agentId)) {
+    state.agentId = state.agents[0]?.id ?? '';
+  }
+  renderAgents();
+}
+
+async function onCreateAgent(event) {
+  event.preventDefault();
+  const button = document.querySelector('#agent-create');
+  button.disabled = true;
+  clearNotice();
+  try {
+    const agent = await api('/agents', { method: 'POST', auth: true, body: {
+      name: document.querySelector('#agent-name').value.trim(),
+      systemPrompt: document.querySelector('#agent-prompt').value.trim(),
+      provider: document.querySelector('#agent-provider').value,
+    } });
+    state.agents.unshift(agent);
+    state.agentId = agent.id;
+    event.target.reset();
+    document.querySelector('#agent-result').hidden = true;
+    renderAgents();
+  } catch (error) { showError(error); }
+  finally { button.disabled = false; }
+}
+
+async function onRunAgent(event) {
+  event.preventDefault();
+  const content = document.querySelector('#agent-task').value.trim();
+  if (!state.agentId || !content || state.agentBusy) return;
+  const agentId = state.agentId;
+  state.agentBusy = true;
+  clearNotice();
+  const result = document.querySelector('#agent-result');
+  result.hidden = false;
+  result.textContent = 'Agent đang xử lý…';
+  renderAgents();
+  try {
+    const response = await api(`/agents/${agentId}/run`, { method: 'POST', auth: true, body: { content } });
+    if (state.agentId === agentId && state.session) result.textContent = `${providerLabel[response.provider] ?? response.provider}\n\n${response.content}`;
+  } catch (error) {
+    result.hidden = true;
+    showError(error);
+  } finally {
+    state.agentBusy = false;
+    renderAgents();
+  }
+}
+
+function renderAgents() {
+  const select = document.querySelector('#agent-select');
+  select.replaceChildren();
+  if (!state.agents.length) select.add(new Option('Chưa có agent', ''));
+  for (const agent of state.agents) select.add(new Option(agent.name, agent.id));
+  select.value = state.agentId;
+  select.disabled = state.agentBusy || !state.agents.length;
+  const agent = state.agents.find((item) => item.id === state.agentId);
+  document.querySelector('#agent-details').textContent = agent ? `${providerLabel[agent.provider] ?? agent.provider} · ${agent.systemPrompt}` : 'Tạo agent để bắt đầu.';
+  const button = document.querySelector('#agent-run-button');
+  button.disabled = state.agentBusy || !agent;
+  button.textContent = state.agentBusy ? 'Đang chạy…' : 'Chạy thử';
 }
 
 async function onCreateConversation(event) {
@@ -276,6 +356,7 @@ function render() {
   const signedIn = Boolean(state.session);
   authForm.hidden = signedIn;
   bench.hidden = !signedIn;
+  document.querySelector('#agent-panel').hidden = !signedIn;
   who.hidden = !signedIn;
   who.textContent = state.session?.email ?? '';
   send.disabled = state.busy;
