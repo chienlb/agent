@@ -691,7 +691,7 @@
               }
             },
             "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/reply",
-            "description": "Lưu message USER, gửi lịch sử theo createdAt tăng dần, rồi lưu message ASSISTANT. `provider` là openai (gpt-5.4-mini), anthropic (claude-haiku-5-5), gemini (gemini-4-hydrogen) hoặc groq (llama-3.3-70b-versatile). Bỏ trống thì dùng key đầu tiên có giá trị, theo thứ tự openai, anthropic, gemini, groq. Provider không có key trả 503 và không giữ message."
+            "description": "Lưu message USER, gửi lịch sử theo createdAt tăng dần, rồi lưu message ASSISTANT. `provider` là openai (gpt-5.4-mini), anthropic (claude-haiku-5-5), gemini (gemini-4-hydrogen) hoặc groq (openai/gpt-oss-120b). Bỏ trống thì dùng key đầu tiên có giá trị, theo thứ tự openai, anthropic, gemini, groq. Provider không có key trả 503 và không giữ message."
           },
           "event": [
             {

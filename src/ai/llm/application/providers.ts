@@ -20,7 +20,7 @@ export const llmProviderModel: Record<LlmProvider, string> = {
   openai: 'gpt-5.4-mini',
   anthropic: 'claude-haiku-5-5',
   gemini: 'gemini-4-hydrogen',
-  groq: 'llama-3.3-70b-versatile',
+  groq: 'openai/gpt-oss-120b',
 };
 
 export function providerEnv(provider: LlmProvider): string {
