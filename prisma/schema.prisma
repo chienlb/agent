@@ -73,6 +73,7 @@ enum AgentRunStatus {
   RUNNING
   COMPLETED
   FAILED
+  CANCELLED
 }
 
 model Workspace {

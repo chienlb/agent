@@ -22,4 +22,15 @@ describe('AgentRuntimeService', () => {
     await expect(runtime.run({ prompt: 'Hi', instructions: 'Help', provider: 'groq', model: 'openai/gpt-oss-120b', tools: [], userId: 'user' })).rejects.toThrow('Groq is not configured');
     expect(ai.generateText).not.toHaveBeenCalled();
   });
+  it('returns available text with a clear warning when the output limit is reached', async () => {
+    const ai = { generateText: vi.fn().mockResolvedValue({ text: 'private answer', finishReason: 'length', usage: { totalTokens: 1024 }, steps: [{}] }) };
+    const runtime = new AgentRuntimeService(ai as unknown as AiService, { get: () => 'key' } as unknown as ConfigService);
+    await expect(runtime.run({ prompt: 'private prompt', instructions: 'Help', provider: 'openai', model: 'gpt-5.4-mini', tools: [], userId: 'user' })).resolves.toMatchObject({ text: expect.stringContaining('private answer\n\n[Phản hồi đã bị cắt') });
+    expect(ai.generateText).toHaveBeenCalledWith(expect.objectContaining({ instructions: expect.stringContaining('within the output token limit'), maxOutputTokens: 1024 }));
+  });
+  it('reports the limit as an error when no visible text was generated', async () => {
+    const ai = { generateText: vi.fn().mockResolvedValue({ text: '', finishReason: 'length', usage: { totalTokens: 1024 }, steps: [{}] }) };
+    const runtime = new AgentRuntimeService(ai as unknown as AiService, { get: () => 'key' } as unknown as ConfigService);
+    await expect(runtime.run({ prompt: 'Hi', instructions: 'Help', provider: 'openai', model: 'gpt-5.4-mini', tools: [], userId: 'user' })).rejects.toThrow('finishReason=length');
+  });
 });

@@ -10,6 +10,7 @@ import { ToolsModule } from '../tools/tools.module.js';
 import { AgentRuntimeService } from '../runtime/agent-runtime.service.js';
 import { DatabaseModule } from '../../infrastructure/database/database.module.js';
 import { AgentsService } from './application/agents.service.js';
+import { AgentExecutionService } from './application/agent-execution.service.js';
 import { AgentsController } from './presentation/agents.controller.js';
 
 @Module({
@@ -26,6 +27,6 @@ import { AgentsController } from './presentation/agents.controller.js';
     return { models, defaults: { timeout: '60s' as const, retry: false as const } };
   } })],
   controllers: [AgentsController],
-  providers: [AgentsService, AgentRuntimeService],
+  providers: [AgentsService, AgentExecutionService, AgentRuntimeService],
 })
 export class AgentsModule {}

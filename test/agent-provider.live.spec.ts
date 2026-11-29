@@ -18,9 +18,11 @@ describe.skipIf(process.env.RUN_AGENT_LIVE_TEST !== '1')('Groq agent integration
     const app = fixture.createNestApplication();
     await app.init();
     try {
-      const result = await app.get(AgentRuntimeService).run({ provider: 'groq', model: 'openai/gpt-oss-120b', tools: ['current_time'], userId: 'live-test', instructions: 'Always call current_time before answering.', prompt: 'What is the current UTC time?' });
+      const events: string[] = [];
+      const result = await app.get(AgentRuntimeService).run({ provider: 'groq', model: 'openai/gpt-oss-120b', tools: ['current_time'], userId: 'live-test', instructions: 'Always call current_time before answering.', prompt: 'What is the current UTC time?', onEvent: async (event) => { events.push(event.type); } });
       expect(result.text.trim().length).toBeGreaterThan(0);
       expect(result.toolResults).toEqual(expect.arrayContaining([expect.objectContaining({ toolName: 'current_time', output: { utc: expect.any(String) } })]));
+      expect(events).toEqual(expect.arrayContaining(['start-step', 'tool-input-available', 'tool-output-available', 'finish-step']));
     } finally { await app.close(); }
   }, 120000);
 });

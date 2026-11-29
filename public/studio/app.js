@@ -13,6 +13,7 @@ const state = {
   agentId: '',
   agentBusy: false,
   agentModels: {},
+  agentPoll: null,
 };
 
 const emailInput = document.querySelector('#email');
@@ -109,6 +110,7 @@ async function onLogout() {
   state.messages = [];
   state.agents = [];
   state.agentId = '';
+  clearTimeout(state.agentPoll);
   document.querySelector('#agent-result').hidden = true;
   document.querySelector('#agent-runs').replaceChildren();
   saveSession(null);
@@ -196,8 +198,8 @@ async function onRunAgent(event) {
   result.textContent = 'Agent đang xử lý…';
   renderAgents();
   try {
-    const response = await api(`/agents/${agentId}/run`, { method: 'POST', auth: true, body: { content } });
-    if (state.agentId === agentId && state.session) result.textContent = `${providerLabel[response.provider] ?? response.provider}\n\n${response.content}`;
+    await api(`/agents/${agentId}/runs`, { method: 'POST', auth: true, body: { content } });
+    if (state.agentId === agentId && state.session) result.textContent = 'Đã bắt đầu. Xem tiến trình trong lịch sử bên dưới.';
   } catch (error) {
     result.hidden = true;
     showError(error);
@@ -209,25 +211,28 @@ async function onRunAgent(event) {
 }
 
 async function loadAgentRuns() {
+  clearTimeout(state.agentPoll);
   const agentId = state.agentId;
   const container = document.querySelector('#agent-runs');
   if (!agentId) { container.textContent = 'Chưa có lượt chạy.'; return; }
-  container.textContent = 'Đang tải lịch sử…';
   try {
     const runs = await api(`/agents/${agentId}/runs`, { auth: true });
     if (state.agentId !== agentId || !state.session) return;
+    const open = new Set([...container.querySelectorAll('details[open]')].map((item) => item.dataset.runId));
     container.replaceChildren();
     if (!runs.length) { container.textContent = 'Chưa có lượt chạy.'; return; }
-    const labels = { RUNNING: 'Đang chạy', COMPLETED: 'Hoàn thành', FAILED: 'Thất bại' };
+    const labels = { RUNNING: 'Đang chạy', COMPLETED: 'Hoàn thành', FAILED: 'Thất bại', CANCELLED: 'Đã huỷ' };
     for (const run of runs) {
       const item = document.createElement('details');
       item.className = 'agent-run-item';
+      item.dataset.runId = run.id;
+      item.open = open.has(run.id) || run.status === 'RUNNING';
       const summary = document.createElement('summary');
       summary.textContent = `${labels[run.status] ?? run.status} · ${new Date(run.createdAt).toLocaleString('vi-VN')}`;
       const input = document.createElement('p');
       input.textContent = `Nhiệm vụ: ${run.input}`;
       const output = document.createElement('p');
-      output.textContent = run.output ? `Kết quả: ${run.output}` : run.error ? `Lỗi: ${run.error}` : 'Đang chờ kết quả.';
+      output.textContent = run.output ? `Kết quả: ${run.output}` : run.error ? `Lỗi: ${run.error}` : run.status === 'CANCELLED' ? 'Lượt chạy đã bị huỷ.' : 'Đang chờ kết quả.';
       item.append(summary, input, output);
       if (run.steps?.length) {
         const steps = document.createElement('ol');
@@ -239,8 +244,21 @@ async function loadAgentRuns() {
         }
         item.append(steps);
       }
+      if (run.status === 'RUNNING') {
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'text-button';
+        cancel.textContent = 'Huỷ lượt chạy';
+        cancel.addEventListener('click', async () => {
+          cancel.disabled = true;
+          try { await api(`/agents/${agentId}/runs/${run.id}/cancel`, { method: 'POST', auth: true }); await loadAgentRuns(); }
+          catch (error) { showError(error); cancel.disabled = false; }
+        });
+        item.append(cancel);
+      }
       container.append(item);
     }
+    if (runs.some((run) => run.status === 'RUNNING')) state.agentPoll = setTimeout(() => { if (state.session && state.agentId === agentId) loadAgentRuns().catch(showError); }, 2000);
   } catch (error) {
     if (state.agentId === agentId) container.textContent = 'Không tải được lịch sử.';
     throw error;
