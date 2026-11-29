@@ -10,6 +10,7 @@ import {
   type RefreshBody,
   type RegisterBody,
 } from './auth.schemas.js';
+import { normalizeApiError } from '../../common/http/normalize-api-error.js';
 import { AuthService } from './auth.service.js';
 import type { AuthUser } from './auth-user.js';
 
@@ -19,33 +20,55 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  register(@Body({ schema: registerSchema }) body: RegisterBody) {
-    return this.auth.register(body.email, body.password);
+  @HttpCode(201)
+  async register(@Body({ schema: registerSchema }) body: RegisterBody) {
+    try {
+      return await this.auth.register(body.email, body.password);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Public()
   @Post('login')
   @HttpCode(200)
-  login(@Body({ schema: loginSchema }) body: LoginBody) {
-    return this.auth.login(body.email, body.password);
+  async login(@Body({ schema: loginSchema }) body: LoginBody) {
+    try {
+      return await this.auth.login(body.email, body.password);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Public()
   @Post('logout')
   @HttpCode(204)
   async logout(@Body({ schema: logoutSchema }) body: LogoutBody) {
-    await this.auth.logout(body.refreshToken);
+    try {
+      await this.auth.logout(body.refreshToken);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Public()
   @Post('refresh')
   @HttpCode(200)
-  refresh(@Body({ schema: refreshSchema }) body: RefreshBody) {
-    return this.auth.refresh(body.refreshToken);
+  async refresh(@Body({ schema: refreshSchema }) body: RefreshBody) {
+    try {
+      return await this.auth.refresh(body.refreshToken);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Get('me')
+  @HttpCode(200)
   me(@CurrentUser() user: AuthUser) {
-    return user;
+    try {
+      return user;
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 }

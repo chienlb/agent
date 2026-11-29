@@ -10,6 +10,7 @@ import type { Request, Response } from 'express';
 import { GeoIpService } from '../../security/network/geoip.service.js';
 import type { ApiError } from '../http/api-response.js';
 import { clientIp } from '../http/client-ip.js';
+import { mapPrismaError } from './prisma-error.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -29,20 +30,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const request = http.getRequest<Request>();
+    const prismaError =
+      exception instanceof HttpException ? null : mapPrismaError(exception);
     const body: ApiError = {
       success: false,
       statusCode:
         exception instanceof HttpException
           ? exception.getStatus()
-          : HttpStatus.INTERNAL_SERVER_ERROR,
+          : (prismaError?.statusCode ?? HttpStatus.INTERNAL_SERVER_ERROR),
       message:
         exception instanceof HttpException
           ? exceptionMessage(exception)
-          : 'Internal server error',
+          : (prismaError?.message ?? 'Internal server error'),
       meta: { geoip: this.geoip.locate(clientIp(request)) },
     };
 
-    if (!(exception instanceof HttpException)) {
+    if (prismaError?.log) {
+      this.logger.error(`Database request failed (${prismaError.code})`);
+    } else if (!prismaError && !(exception instanceof HttpException)) {
       this.logger.error(exception);
     }
 

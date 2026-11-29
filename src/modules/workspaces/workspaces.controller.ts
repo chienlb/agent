@@ -17,6 +17,7 @@ import {
   type CreateWorkspaceBody,
   type UpdateWorkspaceBody,
 } from './workspaces.schemas.js';
+import { normalizeApiError } from '../../common/http/normalize-api-error.js';
 import { WorkspacesService } from './workspaces.service.js';
 
 @Controller('workspaces')
@@ -24,33 +25,53 @@ export class WorkspacesController {
   constructor(private readonly workspaces: WorkspacesService) {}
 
   @Post()
-  create(
+  @HttpCode(201)
+  async create(
     @CurrentUser() user: AuthUser,
     @Body({ schema: createWorkspaceSchema }) body: CreateWorkspaceBody,
   ) {
-    return this.workspaces.create(user.id, body.name);
+    try {
+      return await this.workspaces.create(user.id, body.name);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Get()
-  list(@CurrentUser() user: AuthUser) {
-    return this.workspaces.list(user.id);
+  @HttpCode(200)
+  async list(@CurrentUser() user: AuthUser) {
+    try {
+      return await this.workspaces.list(user.id);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Get(':id')
-  findOne(
+  @HttpCode(200)
+  async findOne(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: workspaceIdSchema }) id: string,
   ) {
-    return this.workspaces.findOne(user.id, id);
+    try {
+      return await this.workspaces.findOne(user.id, id);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Patch(':id')
-  update(
+  @HttpCode(200)
+  async update(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: workspaceIdSchema }) id: string,
     @Body({ schema: updateWorkspaceSchema }) body: UpdateWorkspaceBody,
   ) {
-    return this.workspaces.update(user.id, id, body.name);
+    try {
+      return await this.workspaces.update(user.id, id, body.name);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 
   @Delete(':id')
@@ -59,6 +80,10 @@ export class WorkspacesController {
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: workspaceIdSchema }) id: string,
   ) {
-    await this.workspaces.remove(user.id, id);
+    try {
+      await this.workspaces.remove(user.id, id);
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
   }
 }
