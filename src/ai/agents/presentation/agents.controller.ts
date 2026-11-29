@@ -29,4 +29,9 @@ export class AgentsController {
   run(@CurrentUser() user: AuthUser, @Param('id', { schema: idSchema }) id: string, @Body({ schema: runSchema }) body: z.infer<typeof runSchema>) {
     return this.agents.run(user.id, id, body.content);
   }
+
+  @Get(':id/runs')
+  listRuns(@CurrentUser() user: AuthUser, @Param('id', { schema: idSchema }) id: string) {
+    return this.agents.listRuns(user.id, id);
+  }
 }

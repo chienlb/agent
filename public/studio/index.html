@@ -108,7 +108,7 @@
         <section class="agent-panel" id="agent-panel" hidden aria-labelledby="agent-title">
           <div class="agent-heading">
             <div><p class="eyebrow">Agent playground</p><h3 id="agent-title">Tạo và thử agent</h3></div>
-            <p>Mỗi lượt chạy độc lập, chưa lưu lịch sử hoặc gọi tool.</p>
+            <p>Mỗi lượt chạy độc lập; lịch sử được lưu để xem lại.</p>
           </div>
           <div class="agent-grid">
             <form id="agent-form" class="agent-form">
@@ -126,6 +126,7 @@
                 <button class="pill pill-dark" id="agent-run-button" type="submit">Chạy thử</button>
               </form>
               <div class="agent-result" id="agent-result" role="status" aria-live="polite" hidden></div>
+              <div class="agent-history"><div class="agent-history-heading"><strong>Lịch sử chạy</strong><button class="text-button" type="button" id="agent-refresh">Làm mới</button></div><div id="agent-runs" aria-live="polite">Chưa có lượt chạy.</div></div>
             </div>
           </div>
         </section>

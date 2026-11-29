@@ -39,7 +39,9 @@ document.querySelector('#agent-select').addEventListener('change', (event) => {
   state.agentId = event.target.value;
   document.querySelector('#agent-result').hidden = true;
   renderAgents();
+  loadAgentRuns().catch(showError);
 });
+document.querySelector('#agent-refresh').addEventListener('click', () => loadAgentRuns().catch(showError));
 draft.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -106,6 +108,7 @@ async function onLogout() {
   state.agents = [];
   state.agentId = '';
   document.querySelector('#agent-result').hidden = true;
+  document.querySelector('#agent-runs').replaceChildren();
   saveSession(null);
   render();
   if (!refreshToken) {
@@ -143,6 +146,7 @@ async function loadAgents() {
     state.agentId = state.agents[0]?.id ?? '';
   }
   renderAgents();
+  await loadAgentRuns();
 }
 
 async function onCreateAgent(event) {
@@ -161,6 +165,7 @@ async function onCreateAgent(event) {
     event.target.reset();
     document.querySelector('#agent-result').hidden = true;
     renderAgents();
+    await loadAgentRuns();
   } catch (error) { showError(error); }
   finally { button.disabled = false; }
 }
@@ -185,6 +190,36 @@ async function onRunAgent(event) {
   } finally {
     state.agentBusy = false;
     renderAgents();
+    if (state.session && state.agentId === agentId) await loadAgentRuns().catch(showError);
+  }
+}
+
+async function loadAgentRuns() {
+  const agentId = state.agentId;
+  const container = document.querySelector('#agent-runs');
+  if (!agentId) { container.textContent = 'Chưa có lượt chạy.'; return; }
+  container.textContent = 'Đang tải lịch sử…';
+  try {
+    const runs = await api(`/agents/${agentId}/runs`, { auth: true });
+    if (state.agentId !== agentId || !state.session) return;
+    container.replaceChildren();
+    if (!runs.length) { container.textContent = 'Chưa có lượt chạy.'; return; }
+    const labels = { RUNNING: 'Đang chạy', COMPLETED: 'Hoàn thành', FAILED: 'Thất bại' };
+    for (const run of runs) {
+      const item = document.createElement('details');
+      item.className = 'agent-run-item';
+      const summary = document.createElement('summary');
+      summary.textContent = `${labels[run.status] ?? run.status} · ${new Date(run.createdAt).toLocaleString('vi-VN')}`;
+      const input = document.createElement('p');
+      input.textContent = `Nhiệm vụ: ${run.input}`;
+      const output = document.createElement('p');
+      output.textContent = run.output ? `Kết quả: ${run.output}` : run.error ? `Lỗi: ${run.error}` : 'Đang chờ kết quả.';
+      item.append(summary, input, output);
+      container.append(item);
+    }
+  } catch (error) {
+    if (state.agentId === agentId) container.textContent = 'Không tải được lịch sử.';
+    throw error;
   }
 }
 

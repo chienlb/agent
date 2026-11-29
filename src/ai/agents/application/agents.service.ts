@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service.js';
 import { LlmService } from '../../llm/application/llm.service.js';
 import type { LlmProvider } from '../../llm/application/providers.js';
@@ -7,6 +7,7 @@ const select = { id: true, name: true, systemPrompt: true, provider: true, creat
 
 @Injectable()
 export class AgentsService {
+  private readonly logger = new Logger(AgentsService.name);
   constructor(private readonly prisma: PrismaService, private readonly llm: LlmService) {}
 
   create(ownerId: string, input: { name: string; systemPrompt: string; provider: LlmProvider }) {
@@ -25,6 +26,25 @@ export class AgentsService {
 
   async run(ownerId: string, id: string, content: string) {
     const agent = await this.findOne(ownerId, id);
-    return this.llm.complete([{ role: 'SYSTEM', content: agent.systemPrompt }, { role: 'USER', content }], agent.provider);
+    const run = await this.prisma.agentRun.create({ data: { agentId: id, input: content, provider: agent.provider } });
+    let answer: Awaited<ReturnType<LlmService['complete']>>;
+    try {
+      answer = await this.llm.complete([{ role: 'SYSTEM', content: agent.systemPrompt }, { role: 'USER', content }], agent.provider);
+    } catch (error) {
+      const message = error instanceof HttpException && error.getStatus() < 500 ? error.message : 'Language model request failed';
+      try {
+        await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'FAILED', error: message, completedAt: new Date() } });
+      } catch (recordError) {
+        this.logger.error('Could not record failed agent run', recordError);
+      }
+      throw error;
+    }
+    await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', output: answer.content, completedAt: new Date() } });
+    return answer;
+  }
+
+  async listRuns(ownerId: string, id: string) {
+    await this.findOne(ownerId, id);
+    return this.prisma.agentRun.findMany({ where: { agentId: id, agent: { ownerId } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 });
   }
 }

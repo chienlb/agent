@@ -30,8 +30,30 @@ model Agent {
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  runs AgentRun[]
 
   @@index([ownerId])
+}
+
+model AgentRun {
+  id          String         @id @default(uuid()) @db.Uuid
+  agentId     String         @db.Uuid
+  input       String
+  status      AgentRunStatus @default(RUNNING)
+  output      String?
+  error       String?
+  provider    LlmProvider
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?      @db.Timestamptz(3)
+  agent       Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt])
+}
+
+enum AgentRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
 }
 
 model Workspace {

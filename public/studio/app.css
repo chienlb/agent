@@ -420,6 +420,11 @@ select:focus {
 .agent-form .pill { justify-self: start; }
 .agent-details { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-result { padding: 18px; border-radius: 20px; background: white; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.agent-history { display: grid; gap: 10px; }
+.agent-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.agent-run-item { padding: 12px; margin-bottom: 8px; border-radius: 14px; background: white; overflow-wrap: anywhere; }
+.agent-run-item summary { cursor: pointer; font-weight: 700; }
+.agent-run-item p { white-space: pre-wrap; line-height: 1.4; }
 button:disabled { cursor: not-allowed; opacity: .55; transform: none; }
 
 .auth-actions {
