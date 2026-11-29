@@ -5,6 +5,7 @@ import { envSchema } from './config/env.validation.js';
 import { CommonModule } from './common/common.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { StudioController } from './studio/studio.controller.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
@@ -82,7 +83,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ObservabilityModule,
     WorkersModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, StudioController],
   providers: [AppService],
 })
 export class AppModule {}

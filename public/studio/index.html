@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>trace studio</title>
+    <link rel="stylesheet" href="/studio/app.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="mark" href="/studio">trace</a>
+      <a class="pill pill-dark" href="#studio">Vào studio</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Studio</p>
+          <h1>Một câu hỏi.<br />Bốn cách<br />trả lời.</h1>
+          <p class="lede">
+            Đăng nhập, mở một hội thoại, rồi gửi câu. trace lưu lời của bạn và
+            câu trả lời của model trên cùng một luồng.
+          </p>
+          <a class="pill pill-dark pill-lg" href="#studio">Thử một lượt</a>
+        </div>
+        <div class="stage" aria-hidden="true">
+          <article class="comp comp-peach">
+            <span class="comp-bar"></span>
+            <span class="comp-dot"></span>
+          </article>
+          <article class="comp comp-mint">
+            <span class="comp-line"></span>
+            <span class="comp-line short"></span>
+            <span class="comp-pill"></span>
+          </article>
+          <article class="comp comp-lavender">
+            <span class="comp-orbit"></span>
+          </article>
+        </div>
+      </section>
+
+      <section class="showcase" aria-labelledby="providers-title">
+        <div class="section-head">
+          <h2 id="providers-title">Chọn một provider, hoặc để trace chọn.</h2>
+          <p>Key nào có trong môi trường thì provider đó trả lời được.</p>
+        </div>
+        <div class="tiles" id="tiles">
+          <button class="tile tile-peach" type="button" data-provider="openai">
+            <span class="tile-index">01</span>
+            <strong>OpenAI</strong>
+            <span class="tile-model">gpt-5.4-mini</span>
+            <span class="playhead"></span>
+          </button>
+          <button class="tile tile-mint" type="button" data-provider="anthropic">
+            <span class="tile-index">02</span>
+            <strong>Anthropic</strong>
+            <span class="tile-model">claude-haiku-5-5</span>
+            <span class="playhead"></span>
+          </button>
+          <button class="tile tile-lavender" type="button" data-provider="gemini">
+            <span class="tile-index">03</span>
+            <strong>Gemini</strong>
+            <span class="tile-model">gemini-4-hydrogen</span>
+            <span class="playhead"></span>
+          </button>
+          <button class="tile tile-butter" type="button" data-provider="groq">
+            <span class="tile-index">04</span>
+            <strong>Groq</strong>
+            <span class="tile-model">openai/gpt-oss-120b</span>
+            <span class="playhead"></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="studio" id="studio">
+        <div class="studio-top">
+          <div>
+            <p class="eyebrow">Bàn thử</p>
+            <h2>Gửi một lượt trong hội thoại của bạn.</h2>
+          </div>
+          <p class="who" id="who" hidden></p>
+        </div>
+
+        <p class="notice" id="notice" role="status" hidden></p>
+
+        <form class="auth" id="auth">
+          <label>
+            Email
+            <input id="email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            Mật khẩu
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="8"
+              required
+            />
+          </label>
+          <div class="auth-actions">
+            <button class="pill pill-dark" type="submit" data-mode="login">Đăng nhập</button>
+            <button class="pill" type="submit" data-mode="register">Tạo tài khoản</button>
+          </div>
+        </form>
+
+        <div class="bench" id="bench" hidden>
+          <aside class="rail">
+            <form class="inline" id="workspace-form">
+              <label>
+                Workspace
+                <input id="workspace-name" maxlength="200" placeholder="Tên workspace" required />
+              </label>
+              <button class="pill pill-dark" type="submit">Tạo</button>
+            </form>
+            <div class="picks" id="workspaces"></div>
+
+            <form class="inline" id="conversation-form">
+              <label>
+                Hội thoại
+                <input id="conversation-name" maxlength="200" placeholder="Tên hội thoại" required />
+              </label>
+              <button class="pill pill-dark" type="submit">Tạo</button>
+            </form>
+            <div class="picks" id="conversations"></div>
+            <button class="text-button" id="logout" type="button">Đăng xuất</button>
+          </aside>
+
+          <div class="thread-wrap">
+            <div class="thread" id="thread" aria-live="polite"></div>
+            <form class="composer" id="composer">
+              <div class="chips" id="chips">
+                <button class="chip is-on" type="button" data-provider="">Tự chọn</button>
+                <button class="chip" type="button" data-provider="openai">OpenAI</button>
+                <button class="chip" type="button" data-provider="anthropic">Anthropic</button>
+                <button class="chip" type="button" data-provider="gemini">Gemini</button>
+                <button class="chip" type="button" data-provider="groq">Groq</button>
+              </div>
+              <div class="composer-row">
+                <label class="sr" for="draft">Nội dung</label>
+                <textarea id="draft" rows="2" maxlength="100000" placeholder="Viết một câu…"></textarea>
+                <button class="pill pill-dark" id="send" type="submit">Gửi</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/studio/app.js" defer></script>
+  </body>
+</html>

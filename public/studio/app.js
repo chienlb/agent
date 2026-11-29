@@ -1,0 +1,388 @@
+const storageKey = 'trace.studio';
+
+const state = {
+  session: loadSession(),
+  workspaces: [],
+  workspaceId: null,
+  conversations: [],
+  conversationId: null,
+  messages: [],
+  provider: '',
+  busy: false,
+};
+
+const emailInput = document.querySelector('#email');
+const passwordInput = document.querySelector('#password');
+const notice = document.querySelector('#notice');
+const authForm = document.querySelector('#auth');
+const bench = document.querySelector('#bench');
+const who = document.querySelector('#who');
+const workspaceBox = document.querySelector('#workspaces');
+const conversationBox = document.querySelector('#conversations');
+const thread = document.querySelector('#thread');
+const draft = document.querySelector('#draft');
+const send = document.querySelector('#send');
+
+document.querySelector('#auth').addEventListener('submit', onAuth);
+document.querySelector('#workspace-form').addEventListener('submit', onCreateWorkspace);
+document.querySelector('#conversation-form').addEventListener('submit', onCreateConversation);
+document.querySelector('#composer').addEventListener('submit', onReply);
+document.querySelector('#logout').addEventListener('click', onLogout);
+document.querySelector('#tiles').addEventListener('click', onProviderClick);
+document.querySelector('#chips').addEventListener('click', onProviderClick);
+draft.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    document.querySelector('#composer').requestSubmit();
+  }
+});
+
+boot();
+
+async function boot() {
+  render();
+  if (!state.session) {
+    return;
+  }
+  try {
+    const me = await api('/auth/me', { auth: true });
+    state.session.email = me.email;
+    saveSession(state.session);
+    await loadWorkspaces();
+  } catch (error) {
+    state.session = null;
+    saveSession(null);
+    showError(error);
+  }
+  render();
+}
+
+async function onAuth(event) {
+  event.preventDefault();
+  const mode = event.submitter?.dataset.mode === 'register' ? 'register' : 'login';
+  clearNotice();
+  try {
+    const data = await api(`/auth/${mode}`, {
+      method: 'POST',
+      body: {
+        email: emailInput.value,
+        password: passwordInput.value,
+      },
+    });
+    state.session = {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      email: data.user?.email ?? emailInput.value,
+    };
+    saveSession(state.session);
+    passwordInput.value = '';
+    await loadWorkspaces();
+  } catch (error) {
+    showError(error);
+  }
+  render();
+}
+
+async function onLogout() {
+  const refreshToken = state.session?.refreshToken;
+  state.session = null;
+  state.workspaces = [];
+  state.workspaceId = null;
+  state.conversations = [];
+  state.conversationId = null;
+  state.messages = [];
+  saveSession(null);
+  render();
+  if (!refreshToken) {
+    return;
+  }
+  try {
+    await api('/auth/logout', { method: 'POST', body: { refreshToken } });
+  } catch {
+    clearNotice();
+  }
+}
+
+async function onCreateWorkspace(event) {
+  event.preventDefault();
+  const name = document.querySelector('#workspace-name').value;
+  clearNotice();
+  try {
+    const workspace = await api('/workspaces', {
+      method: 'POST',
+      auth: true,
+      body: { name },
+    });
+    document.querySelector('#workspace-name').value = '';
+    state.workspaceId = workspace.id;
+    await loadWorkspaces();
+  } catch (error) {
+    showError(error);
+    render();
+  }
+}
+
+async function onCreateConversation(event) {
+  event.preventDefault();
+  if (!state.workspaceId) {
+    showError(new Error('Tạo workspace trước.'));
+    return;
+  }
+  const name = document.querySelector('#conversation-name').value;
+  clearNotice();
+  try {
+    const conversation = await api(
+      `/workspaces/${state.workspaceId}/conversations`,
+      { method: 'POST', auth: true, body: { name } },
+    );
+    document.querySelector('#conversation-name').value = '';
+    state.conversationId = conversation.id;
+    await loadConversations();
+  } catch (error) {
+    showError(error);
+    render();
+  }
+}
+
+async function onReply(event) {
+  event.preventDefault();
+  const content = draft.value.trim();
+  if (!state.conversationId || content.length === 0 || state.busy) {
+    return;
+  }
+  state.busy = true;
+  clearNotice();
+  render();
+  const body = { content };
+  if (state.provider) {
+    body.provider = state.provider;
+  }
+  try {
+    await api(
+      `/workspaces/${state.workspaceId}/conversations/${state.conversationId}/messages/reply`,
+      { method: 'POST', auth: true, body },
+    );
+    draft.value = '';
+    await loadMessages();
+  } catch (error) {
+    showError(error);
+    await loadMessages().catch(() => undefined);
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+function onProviderClick(event) {
+  const button = event.target.closest('[data-provider]');
+  if (!button) {
+    return;
+  }
+  state.provider = button.dataset.provider ?? '';
+  render();
+}
+
+async function loadWorkspaces() {
+  state.workspaces = await api('/workspaces', { auth: true });
+  if (!state.workspaces.some((item) => item.id === state.workspaceId)) {
+    state.workspaceId = state.workspaces[0]?.id ?? null;
+  }
+  await loadConversations();
+}
+
+async function loadConversations() {
+  if (!state.workspaceId) {
+    state.conversations = [];
+    state.conversationId = null;
+    state.messages = [];
+    render();
+    return;
+  }
+  state.conversations = await api(
+    `/workspaces/${state.workspaceId}/conversations`,
+    { auth: true },
+  );
+  if (!state.conversations.some((item) => item.id === state.conversationId)) {
+    state.conversationId = state.conversations[0]?.id ?? null;
+  }
+  await loadMessages();
+}
+
+async function loadMessages() {
+  if (!state.workspaceId || !state.conversationId) {
+    state.messages = [];
+    render();
+    return;
+  }
+  state.messages = await api(
+    `/workspaces/${state.workspaceId}/conversations/${state.conversationId}/messages`,
+    { auth: true },
+  );
+  render();
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function api(path, options = {}) {
+  const headers = {};
+  if (options.body !== undefined) {
+    headers['content-type'] = 'application/json';
+  }
+  if (options.auth && state.session?.accessToken) {
+    headers.authorization = `Bearer ${state.session.accessToken}`;
+  }
+  const response = await fetch(path, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  if (response.status === 401 && options.auth && !options.retried && (await refresh())) {
+    return api(path, { ...options, retried: true });
+  }
+  if (response.status === 204) {
+    return null;
+  }
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(json?.message || 'Request failed');
+  }
+  return json?.data ?? null;
+}
+
+async function refresh() {
+  if (!state.session?.refreshToken) {
+    return false;
+  }
+  const response = await fetch('/auth/refresh', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refreshToken: state.session.refreshToken }),
+  });
+  const json = await response.json().catch(() => null);
+  if (!response.ok || !json?.data?.accessToken) {
+    state.session = null;
+    saveSession(null);
+    return false;
+  }
+  state.session = {
+    ...state.session,
+    accessToken: json.data.accessToken,
+    refreshToken: json.data.refreshToken ?? state.session.refreshToken,
+  };
+  saveSession(state.session);
+  return true;
+}
+
+function render() {
+  const signedIn = Boolean(state.session);
+  authForm.hidden = signedIn;
+  bench.hidden = !signedIn;
+  who.hidden = !signedIn;
+  who.textContent = state.session?.email ?? '';
+  send.disabled = state.busy;
+  send.textContent = state.busy ? 'Đang trả lời…' : 'Gửi';
+  renderPicks(workspaceBox, state.workspaces, state.workspaceId, async (id) => {
+    state.workspaceId = id;
+    state.conversationId = null;
+    clearNotice();
+    try {
+      await loadConversations();
+    } catch (error) {
+      showError(error);
+      render();
+    }
+  });
+  renderPicks(conversationBox, state.conversations, state.conversationId, async (id) => {
+    state.conversationId = id;
+    clearNotice();
+    try {
+      await loadMessages();
+    } catch (error) {
+      showError(error);
+      render();
+    }
+  });
+  renderThread();
+  renderProviders();
+}
+
+function renderPicks(container, items, selectedId, onPick) {
+  container.replaceChildren();
+  if (items.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'tile-model';
+    empty.textContent = 'Chưa có.';
+    container.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `pill pick${item.id === selectedId ? ' is-on' : ''}`;
+    button.textContent = item.name;
+    button.addEventListener('click', () => {
+      onPick(item.id);
+    });
+    container.append(button);
+  }
+}
+
+function renderThread() {
+  thread.replaceChildren();
+  if (!state.conversationId) {
+    thread.append(emptyCard('Chọn hoặc tạo một hội thoại.'));
+    return;
+  }
+  if (state.messages.length === 0) {
+    thread.append(emptyCard('Chưa có message. Gửi câu đầu tiên.'));
+    return;
+  }
+  for (const message of state.messages) {
+    const item = document.createElement('article');
+    item.className = `bubble bubble-${message.role.toLowerCase()}`;
+    const label = document.createElement('small');
+    label.textContent = message.role;
+    const body = document.createElement('p');
+    body.textContent = message.content;
+    item.append(label, body);
+    thread.append(item);
+  }
+}
+
+function emptyCard(text) {
+  const card = document.createElement('p');
+  card.className = 'empty';
+  card.textContent = text;
+  return card;
+}
+
+function renderProviders() {
+  for (const button of document.querySelectorAll('[data-provider]')) {
+    button.classList.toggle('is-on', button.dataset.provider === state.provider);
+  }
+}
+
+function showError(error) {
+  notice.hidden = false;
+  notice.textContent = error instanceof Error ? error.message : 'Request failed';
+}
+
+function clearNotice() {
+  notice.hidden = true;
+  notice.textContent = '';
+}
+
+function loadSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session) {
+  if (!session) {
+    sessionStorage.removeItem(storageKey);
+    return;
+  }
+  sessionStorage.setItem(storageKey, JSON.stringify(session));
+}
