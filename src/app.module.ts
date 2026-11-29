@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
+import { MessagesModule } from './modules/messages/messages.module.js';
 import { FilesModule } from './modules/files/files.module.js';
 import { CredentialsModule } from './modules/credentials/credentials.module.js';
 import { UsageModule } from './modules/usage/usage.module.js';
@@ -56,6 +57,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     WorkspacesModule,
     ConversationsModule,
+    MessagesModule,
     FilesModule,
     CredentialsModule,
     UsageModule,

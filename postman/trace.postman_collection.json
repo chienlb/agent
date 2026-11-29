@@ -33,6 +33,10 @@
     {
       "key": "conversationId",
       "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
     }
   ],
   "auth": {
@@ -612,6 +616,173 @@
                   "  pm.expect(pm.response.text()).to.eql('');",
                   "});",
                   "pm.collectionVariables.unset('conversationId');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "Create message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Hello\",\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages",
+            "description": "Tạo message trong conversation của workspace đang đăng nhập. `content` từ 1 đến 100000 ký tự sau khi trim. `role` là USER, ASSISTANT hoặc SYSTEM. USER lấy `authorId` từ user hiện tại; ASSISTANT và SYSTEM để `authorId` trống. Workspace hoặc conversation của người khác trả 404, cùng câu với bản ghi không tồn tại."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('message', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.content).to.eql('Hello');",
+                  "  pm.expect(body.data.role).to.eql('USER');",
+                  "  pm.expect(body.data.conversationId).to.eql(pm.collectionVariables.get('conversationId'));",
+                  "  pm.expect(body.data.authorId).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set('messageId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages",
+            "description": "Message trong conversation, `createdAt` tăng dần."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('list', function () {",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get message",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/{{messageId}}",
+            "description": "Message không nằm trong conversation này trả 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('message', function () {",
+                  "  pm.expect(body.data.id).to.eql(pm.collectionVariables.get('messageId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update message",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Updated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/{{messageId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('updated', function () {",
+                  "  pm.expect(body.data.content).to.eql('Updated');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete message",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/{{messageId}}",
+            "description": "Xóa message. Body rỗng, status 204."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test('empty body', function () {",
+                  "  pm.expect(pm.response.text()).to.eql('');",
+                  "});",
+                  "pm.collectionVariables.unset('messageId');"
                 ]
               }
             }
