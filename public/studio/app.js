@@ -12,6 +12,7 @@ const state = {
   agents: [],
   agentId: '',
   agentBusy: false,
+  agentModels: {},
 };
 
 const emailInput = document.querySelector('#email');
@@ -42,6 +43,7 @@ document.querySelector('#agent-select').addEventListener('change', (event) => {
   loadAgentRuns().catch(showError);
 });
 document.querySelector('#agent-refresh').addEventListener('click', () => loadAgentRuns().catch(showError));
+document.querySelector('#agent-provider').addEventListener('change', renderAgentModels);
 draft.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -141,6 +143,8 @@ async function onCreateWorkspace(event) {
 }
 
 async function loadAgents() {
+  state.agentModels = await api('/agents/models', { auth: true });
+  renderAgentModels();
   state.agents = await api('/agents', { auth: true });
   if (!state.agents.some((agent) => agent.id === state.agentId)) {
     state.agentId = state.agents[0]?.id ?? '';
@@ -159,15 +163,25 @@ async function onCreateAgent(event) {
       name: document.querySelector('#agent-name').value.trim(),
       systemPrompt: document.querySelector('#agent-prompt').value.trim(),
       provider: document.querySelector('#agent-provider').value,
+      model: document.querySelector('#agent-model').value,
+      allowedTools: document.querySelector('#agent-clock').checked ? ['current_time'] : [],
     } });
     state.agents.unshift(agent);
     state.agentId = agent.id;
     event.target.reset();
+    renderAgentModels();
     document.querySelector('#agent-result').hidden = true;
     renderAgents();
     await loadAgentRuns();
   } catch (error) { showError(error); }
   finally { button.disabled = false; }
+}
+
+function renderAgentModels() {
+  const provider = document.querySelector('#agent-provider').value;
+  const select = document.querySelector('#agent-model');
+  select.replaceChildren();
+  for (const model of state.agentModels[provider] ?? []) select.add(new Option(model.id, model.id));
 }
 
 async function onRunAgent(event) {
@@ -219,8 +233,8 @@ async function loadAgentRuns() {
         const steps = document.createElement('ol');
         for (const step of run.steps) {
           const row = document.createElement('li');
-          const name = step.kind === 'MODEL_CALL' ? 'Gọi model' : step.kind;
-          row.textContent = `${name} · ${labels[step.status] ?? step.status}${step.error ? ` · ${step.error}` : ''}`;
+          const name = step.kind === 'MODEL_CALL' ? 'Gọi model' : step.kind === 'TOOL:current_time' ? 'Lấy giờ UTC' : step.kind;
+          row.textContent = `${name} · ${labels[step.status] ?? step.status}${step.error ? ` · ${step.error}` : ''}${step.output ? ` · ${step.output}` : ''}`;
           steps.append(row);
         }
         item.append(steps);
@@ -241,7 +255,7 @@ function renderAgents() {
   select.value = state.agentId;
   select.disabled = state.agentBusy || !state.agents.length;
   const agent = state.agents.find((item) => item.id === state.agentId);
-  document.querySelector('#agent-details').textContent = agent ? `${providerLabel[agent.provider] ?? agent.provider} · ${agent.systemPrompt}` : 'Tạo agent để bắt đầu.';
+  document.querySelector('#agent-details').textContent = agent ? `${providerLabel[agent.provider] ?? agent.provider} · ${agent.model ?? state.agentModels[agent.provider]?.[0]?.id ?? ''} · ${agent.allowedTools?.includes('current_time') ? 'Có tool giờ UTC · ' : ''}${agent.systemPrompt}` : 'Tạo agent để bắt đầu.';
   const button = document.querySelector('#agent-run-button');
   button.disabled = state.agentBusy || !agent;
   button.textContent = state.agentBusy ? 'Đang chạy…' : 'Chạy thử';

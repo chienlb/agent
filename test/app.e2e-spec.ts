@@ -6,6 +6,7 @@ import { configureApp } from './../src/configure-app.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/infrastructure/database/prisma.service.js';
 import { RedisService } from './../src/infrastructure/redis/redis.service.js';
+import { AiTools } from '@nestjs/ai';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -49,6 +50,14 @@ describe('AppController (e2e)', () => {
         },
       },
     });
+  });
+
+  it('registers and executes the permitted clock tool', async () => {
+    const tools = app.get(AiTools);
+    expect(tools.tools.has('current_time')).toBe(true);
+    const result = await tools.call('current_time', {}, { user: { id: 'test-user' } });
+    expect(result).toEqual({ utc: expect.any(String) });
+    expect(Number.isNaN(Date.parse((result as { utc: string }).utc))).toBe(false);
   });
 
   it('allows only the configured browser origin', async () => {

@@ -416,6 +416,7 @@ select:focus {
 .agent-form, .agent-run { display: grid; gap: 12px; align-content: start; }
 .agent-form label, .agent-run > label { display: grid; gap: 7px; font-size: .85rem; font-weight: 700; }
 .agent-form input, .agent-form select, .agent-run select { width: 100%; min-height: 48px; border: 0; border-radius: 18px; padding: 10px 16px; background: white; }
+.agent-form input[type="checkbox"] { width: auto; min-height: auto; }
 .agent-form textarea { background: white; }
 .agent-form .pill { justify-self: start; }
 .agent-details { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

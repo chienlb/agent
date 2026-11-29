@@ -1,0 +1,2 @@
+ALTER TABLE "Agent" ADD COLUMN "allowedTools" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "AgentRunStep" ADD COLUMN "input" TEXT, ADD COLUMN "output" TEXT;

@@ -4,9 +4,10 @@ import { z } from 'zod';
 import type { AuthUser } from '../../../modules/auth/auth-user.js';
 import { llmProviders } from '../../llm/application/providers.js';
 import { AgentsService } from '../application/agents.service.js';
+import { agentModels } from '../../llm/application/agent-models.js';
 
 const idSchema = z.uuid();
-const createSchema = z.object({ name: z.string().trim().min(1).max(200), systemPrompt: z.string().trim().min(1).max(10000), provider: z.enum(llmProviders) });
+const createSchema = z.object({ name: z.string().trim().min(1).max(200), systemPrompt: z.string().trim().min(1).max(10000), provider: z.enum(llmProviders), model: z.string().trim().min(1).max(200).optional(), allowedTools: z.array(z.enum(['current_time'])).max(1).default([]) });
 const runSchema = z.object({ content: z.string().trim().min(1).max(100000) });
 
 @Controller('agents')
@@ -20,6 +21,9 @@ export class AgentsController {
 
   @Get()
   list(@CurrentUser() user: AuthUser) { return this.agents.list(user.id); }
+
+  @Get('models')
+  models() { return agentModels; }
 
   @Get(':id')
   findOne(@CurrentUser() user: AuthUser, @Param('id', { schema: idSchema }) id: string) { return this.agents.findOne(user.id, id); }

@@ -63,7 +63,11 @@ Reply nhận `{ content, provider? }`, trả 201 với `{ user, assistant, provi
 
 Sau khi áp dụng migration, người dùng đăng nhập có thể tạo agent bằng `POST /agents` với `{ "name", "systemPrompt", "provider" }`, liệt kê bằng `GET /agents` và xem bằng `GET /agents/:id`. Agent thuộc về người tạo.
 
-Gọi `POST /agents/:id/run` với `{ "content": "..." }` để gửi một nhiệm vụ độc lập; kết quả gồm `content` và `provider`. `GET /agents/:id/runs` trả tối đa 50 lượt gần nhất, gồm trạng thái, đầu vào, kết quả hoặc lỗi và các bước thực thi. Studio cũng hiển thị lịch sử này. Các lượt mới có một bước gọi model; các lượt cũ không có dữ liệu bước. Agent chưa hỗ trợ tool, memory và hội thoại nhiều lượt. Nếu tiến trình dừng đột ngột trong lúc gọi model, lượt chạy có thể còn trạng thái `RUNNING`.
+Gọi `POST /agents/:id/run` với `{ "content": "..." }` để gửi một nhiệm vụ độc lập; kết quả gồm `content` và `provider`. `GET /agents/:id/runs` trả tối đa 50 lượt gần nhất, gồm trạng thái, đầu vào, kết quả hoặc lỗi và các bước thực thi. Studio cũng hiển thị lịch sử này. Các lượt cũ không có dữ liệu bước. Agent chưa hỗ trợ memory và hội thoại nhiều lượt. Nếu tiến trình dừng đột ngột trong lúc gọi model, lượt chạy có thể còn trạng thái `RUNNING`.
+
+Khi tạo agent, chọn `model` từ danh mục `GET /agents/models` cho provider tương ứng; bỏ trống dùng model mặc định. Agent cũ cũng giữ model mặc định. `allowedTools: ["current_time"]` cho phép model lấy thời gian UTC; mặc định không có tool. Trên Studio, chọn hộp “Cho phép lấy giờ UTC hiện tại”. Mỗi lượt agent được giới hạn 5 lần gọi model, 20.000 token, 1.024 token đầu ra mỗi lần gọi, 120 giây và ngân sách ước tính 0,05 USD. Ngân sách được kiểm tra giữa các lần gọi, nên lần cuối có thể vượt ngưỡng; chi phí phụ thuộc bảng giá và báo cáo usage của provider, không thay thế hạn mức thanh toán tại provider. Bảng giá trong `src/ai/llm/application/agent-models.ts` dùng giá USD cho một triệu token đã kiểm tra ngày 29/11/2026; người vận hành cần cập nhật khi giá thay đổi. Kết quả tool được ghi khi agent hoàn thành; chưa có tiến trình trực tiếp hoặc phục hồi khi dừng giữa chừng.
+
+Để kiểm thử thực với Groq, cấu hình `GROQ_API_KEY` rồi chạy `RUN_AGENT_LIVE_TEST=1 pnpm exec vitest run test/agent-provider.live.spec.ts` (PowerShell: `$env:RUN_AGENT_LIVE_TEST='1'; pnpm exec vitest run test/agent-provider.live.spec.ts`). Lệnh gửi một yêu cầu tới provider và có thể phát sinh phí.
 
 ## Kiểm tra
 

@@ -108,13 +108,15 @@
         <section class="agent-panel" id="agent-panel" hidden aria-labelledby="agent-title">
           <div class="agent-heading">
             <div><p class="eyebrow">Agent playground</p><h3 id="agent-title">Tạo và thử agent</h3></div>
-            <p>Mỗi lượt chạy độc lập; lịch sử được lưu để xem lại.</p>
+            <p>Mỗi lượt chạy độc lập; ngân sách ước tính $0.05 được kiểm tra giữa các lần gọi model.</p>
           </div>
           <div class="agent-grid">
             <form id="agent-form" class="agent-form">
               <label>Tên agent<input id="agent-name" maxlength="200" required placeholder="Ví dụ: Trợ lý viết" /></label>
               <label>System prompt<textarea id="agent-prompt" maxlength="10000" required placeholder="Bạn là trợ lý..." rows="4"></textarea></label>
               <label>Provider<select id="agent-provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="groq">Groq</option></select></label>
+              <label>Model<select id="agent-model" required></select></label>
+              <label><span><input id="agent-clock" type="checkbox" /> Cho phép lấy giờ UTC hiện tại</span></label>
               <button class="pill pill-dark" id="agent-create" type="submit">Tạo agent</button>
             </form>
             <div class="agent-run">

@@ -26,6 +26,8 @@ model Agent {
   name         String
   systemPrompt String
   provider     LlmProvider
+  model        String?
+  allowedTools String[] @default([])
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
@@ -56,6 +58,8 @@ model AgentRunStep {
   runId       String         @db.Uuid
   sequence    Int
   kind        String
+  input       String?
+  output      String?
   status      AgentRunStatus @default(RUNNING)
   error       String?
   startedAt   DateTime       @default(now()) @db.Timestamptz(3)
