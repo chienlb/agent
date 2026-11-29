@@ -46,8 +46,23 @@ model AgentRun {
   createdAt   DateTime       @default(now()) @db.Timestamptz(3)
   completedAt DateTime?      @db.Timestamptz(3)
   agent       Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  steps       AgentRunStep[]
 
   @@index([agentId, createdAt])
+}
+
+model AgentRunStep {
+  id          String         @id @default(uuid()) @db.Uuid
+  runId       String         @db.Uuid
+  sequence    Int
+  kind        String
+  status      AgentRunStatus @default(RUNNING)
+  error       String?
+  startedAt   DateTime       @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?      @db.Timestamptz(3)
+  run         AgentRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, sequence])
 }
 
 enum AgentRunStatus {

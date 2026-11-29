@@ -26,25 +26,27 @@ export class AgentsService {
 
   async run(ownerId: string, id: string, content: string) {
     const agent = await this.findOne(ownerId, id);
-    const run = await this.prisma.agentRun.create({ data: { agentId: id, input: content, provider: agent.provider } });
+    const run = await this.prisma.agentRun.create({ data: { agentId: id, input: content, provider: agent.provider, steps: { create: { sequence: 1, kind: 'MODEL_CALL' } } } });
     let answer: Awaited<ReturnType<LlmService['complete']>>;
     try {
       answer = await this.llm.complete([{ role: 'SYSTEM', content: agent.systemPrompt }, { role: 'USER', content }], agent.provider);
     } catch (error) {
       const message = error instanceof HttpException && error.getStatus() < 500 ? error.message : 'Language model request failed';
       try {
-        await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'FAILED', error: message, completedAt: new Date() } });
+        const completedAt = new Date();
+        await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'FAILED', error: message, completedAt, steps: { update: { where: { runId_sequence: { runId: run.id, sequence: 1 } }, data: { status: 'FAILED', error: message, completedAt } } } } });
       } catch (recordError) {
         this.logger.error('Could not record failed agent run', recordError);
       }
       throw error;
     }
-    await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', output: answer.content, completedAt: new Date() } });
+    const completedAt = new Date();
+    await this.prisma.agentRun.update({ where: { id: run.id }, data: { status: 'COMPLETED', output: answer.content, completedAt, steps: { update: { where: { runId_sequence: { runId: run.id, sequence: 1 } }, data: { status: 'COMPLETED', completedAt } } } } });
     return answer;
   }
 
   async listRuns(ownerId: string, id: string) {
     await this.findOne(ownerId, id);
-    return this.prisma.agentRun.findMany({ where: { agentId: id, agent: { ownerId } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 });
+    return this.prisma.agentRun.findMany({ where: { agentId: id, agent: { ownerId } }, include: { steps: { orderBy: { sequence: 'asc' } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50 });
   }
 }

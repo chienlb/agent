@@ -215,6 +215,16 @@ async function loadAgentRuns() {
       const output = document.createElement('p');
       output.textContent = run.output ? `Kết quả: ${run.output}` : run.error ? `Lỗi: ${run.error}` : 'Đang chờ kết quả.';
       item.append(summary, input, output);
+      if (run.steps?.length) {
+        const steps = document.createElement('ol');
+        for (const step of run.steps) {
+          const row = document.createElement('li');
+          const name = step.kind === 'MODEL_CALL' ? 'Gọi model' : step.kind;
+          row.textContent = `${name} · ${labels[step.status] ?? step.status}${step.error ? ` · ${step.error}` : ''}`;
+          steps.append(row);
+        }
+        item.append(steps);
+      }
       container.append(item);
     }
   } catch (error) {

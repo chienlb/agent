@@ -63,7 +63,7 @@ Reply nhận `{ content, provider? }`, trả 201 với `{ user, assistant, provi
 
 Sau khi áp dụng migration, người dùng đăng nhập có thể tạo agent bằng `POST /agents` với `{ "name", "systemPrompt", "provider" }`, liệt kê bằng `GET /agents` và xem bằng `GET /agents/:id`. Agent thuộc về người tạo.
 
-Gọi `POST /agents/:id/run` với `{ "content": "..." }` để gửi một nhiệm vụ độc lập; kết quả gồm `content` và `provider`. `GET /agents/:id/runs` trả tối đa 50 lượt gần nhất, gồm trạng thái, đầu vào, kết quả hoặc lỗi. Studio cũng hiển thị lịch sử này. Agent hiện thực hiện một lần gọi model, chưa hỗ trợ tool, memory và hội thoại nhiều lượt. Nếu tiến trình dừng đột ngột trong lúc gọi model, lượt chạy có thể còn trạng thái `RUNNING`.
+Gọi `POST /agents/:id/run` với `{ "content": "..." }` để gửi một nhiệm vụ độc lập; kết quả gồm `content` và `provider`. `GET /agents/:id/runs` trả tối đa 50 lượt gần nhất, gồm trạng thái, đầu vào, kết quả hoặc lỗi và các bước thực thi. Studio cũng hiển thị lịch sử này. Các lượt mới có một bước gọi model; các lượt cũ không có dữ liệu bước. Agent chưa hỗ trợ tool, memory và hội thoại nhiều lượt. Nếu tiến trình dừng đột ngột trong lúc gọi model, lượt chạy có thể còn trạng thái `RUNNING`.
 
 ## Kiểm tra
 

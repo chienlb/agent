@@ -23,8 +23,8 @@ describe('AgentsService', () => {
     await expect(service.run('owner', 'agent', 'Hi')).resolves.toEqual({ content: 'Hello', provider: 'openai' });
     expect(db.agent.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'agent', ownerId: 'owner' } }));
     expect(llm.complete).toHaveBeenCalledWith([{ role: 'SYSTEM', content: 'Be helpful' }, { role: 'USER', content: 'Hi' }], 'openai');
-    expect(db.agentRun.create).toHaveBeenCalledWith({ data: { agentId: 'agent', input: 'Hi', provider: 'openai' } });
-    expect(db.agentRun.update).toHaveBeenCalledWith({ where: { id: 'run' }, data: { status: 'COMPLETED', output: 'Hello', completedAt: expect.any(Date) } });
+    expect(db.agentRun.create).toHaveBeenCalledWith({ data: { agentId: 'agent', input: 'Hi', provider: 'openai', steps: { create: { sequence: 1, kind: 'MODEL_CALL' } } } });
+    expect(db.agentRun.update).toHaveBeenCalledWith({ where: { id: 'run' }, data: { status: 'COMPLETED', output: 'Hello', completedAt: expect.any(Date), steps: { update: { where: { runId_sequence: { runId: 'run', sequence: 1 } }, data: { status: 'COMPLETED', completedAt: expect.any(Date) } } } } });
   });
 
   it('does not run an agent the caller cannot access', async () => {
@@ -37,7 +37,7 @@ describe('AgentsService', () => {
     db.agent.findFirst.mockResolvedValue(agent);
     llm.complete.mockRejectedValue(new Error('secret provider details'));
     await expect(service.run('owner', 'agent', 'Hi')).rejects.toThrow('secret provider details');
-    expect(db.agentRun.update).toHaveBeenCalledWith({ where: { id: 'run' }, data: { status: 'FAILED', error: 'Language model request failed', completedAt: expect.any(Date) } });
+    expect(db.agentRun.update).toHaveBeenCalledWith({ where: { id: 'run' }, data: { status: 'FAILED', error: 'Language model request failed', completedAt: expect.any(Date), steps: { update: { where: { runId_sequence: { runId: 'run', sequence: 1 } }, data: { status: 'FAILED', error: 'Language model request failed', completedAt: expect.any(Date) } } } } });
   });
 
   it('scopes run history to the owner', async () => {
