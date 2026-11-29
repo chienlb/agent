@@ -326,6 +326,13 @@ function renderPicks(container, items, selectedId, onPick) {
   }
 }
 
+const providerLabel = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  gemini: 'Gemini',
+  groq: 'Groq',
+};
+
 function renderThread() {
   thread.replaceChildren();
   if (!state.conversationId) {
@@ -340,7 +347,7 @@ function renderThread() {
     const item = document.createElement('article');
     item.className = `bubble bubble-${message.role.toLowerCase()}`;
     const label = document.createElement('small');
-    label.textContent = message.role;
+    label.textContent = providerLabel[message.provider] ?? message.role;
     const body = document.createElement('p');
     body.textContent = message.content;
     item.append(label, body);

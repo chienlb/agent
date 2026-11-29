@@ -646,7 +646,7 @@
               }
             },
             "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages",
-            "description": "Tạo message trong conversation của workspace đang đăng nhập. `content` từ 1 đến 100000 ký tự sau khi trim. `role` là USER, ASSISTANT hoặc SYSTEM. USER lấy `authorId` từ user hiện tại; ASSISTANT và SYSTEM để `authorId` trống. Workspace hoặc conversation của người khác trả 404, cùng câu với bản ghi không tồn tại."
+            "description": "Tạo message trong conversation của workspace đang đăng nhập. `content` từ 1 đến 100000 ký tự sau khi trim. `role` là USER, ASSISTANT hoặc SYSTEM. USER lấy `authorId` từ user hiện tại; ASSISTANT và SYSTEM để `authorId` trống. `provider` để trống vì route này không gọi model. Message mới cập nhật `updatedAt` của conversation. Workspace hoặc conversation của người khác trả 404, cùng câu với bản ghi không tồn tại."
           },
           "event": [
             {
@@ -691,7 +691,7 @@
               }
             },
             "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/reply",
-            "description": "Lưu message USER, gửi lịch sử theo createdAt tăng dần, rồi lưu message ASSISTANT. `provider` là openai (gpt-5.4-mini), anthropic (claude-haiku-5-5), gemini (gemini-4-hydrogen) hoặc groq (openai/gpt-oss-120b). Bỏ trống thì dùng key đầu tiên có giá trị, theo thứ tự openai, anthropic, gemini, groq. Provider không có key trả 503 và không giữ message."
+            "description": "Lưu message USER, gửi lịch sử theo createdAt tăng dần, rồi lưu message ASSISTANT cùng provider đã trả lời. `provider` trong body là openai (gpt-5.4-mini), anthropic (claude-haiku-5-5), gemini (gemini-4-hydrogen) hoặc groq (openai/gpt-oss-120b). Bỏ trống thì dùng key đầu tiên có giá trị, theo thứ tự openai, anthropic, gemini, groq. Cả hai message cập nhật `updatedAt` của conversation. Provider không có key trả 503 và không giữ message."
           },
           "event": [
             {
@@ -709,7 +709,9 @@
                   "  pm.expect(body.data.user.content).to.eql('Hello');",
                   "  pm.expect(body.data.user.authorId).to.be.a('string').and.not.empty;",
                   "  pm.expect(body.data.assistant.role).to.eql('ASSISTANT');",
+                  "  pm.expect(body.data.user.provider).to.eql(null);",
                   "  pm.expect(body.data.assistant.authorId).to.eql(null);",
+                  "  pm.expect(body.data.assistant.provider).to.eql(body.data.provider);",
                   "  pm.expect(body.data.assistant.content).to.be.a('string').and.not.empty;",
                   "  pm.expect(body.data.assistant.conversationId).to.eql(pm.collectionVariables.get('conversationId'));",
                   "  pm.expect(body.data.provider).to.be.oneOf(['openai', 'anthropic', 'gemini', 'groq']);",

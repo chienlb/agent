@@ -12,6 +12,7 @@ const message = {
   role: 'USER' as const,
   conversationId,
   authorId: userId,
+  provider: null,
   createdAt: new Date('2026-11-29T00:00:00.000Z'),
   updatedAt: new Date('2026-11-29T00:00:00.000Z'),
 };
@@ -22,14 +23,16 @@ const select = {
   role: true,
   conversationId: true,
   authorId: true,
+  provider: true,
   createdAt: true,
   updatedAt: true,
 };
 
 describe('MessagesService', () => {
   const prisma = {
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
     workspace: { findFirst: vi.fn() },
-    conversation: { findFirst: vi.fn() },
+    conversation: { findFirst: vi.fn(), update: vi.fn() },
     message: {
       create: vi.fn(),
       findMany: vi.fn(),
@@ -62,8 +65,13 @@ describe('MessagesService', () => {
         role: 'USER',
         conversationId,
         authorId: userId,
+        provider: null,
       },
       select,
+    });
+    expect(prisma.conversation.update).toHaveBeenCalledWith({
+      where: { id: conversationId },
+      data: { updatedAt: expect.any(Date) },
     });
   });
 
@@ -84,6 +92,7 @@ describe('MessagesService', () => {
           role,
           conversationId,
           authorId: null,
+          provider: null,
         },
         select,
       });
@@ -214,6 +223,7 @@ describe('MessagesService', () => {
       content: 'Hi',
       role: 'ASSISTANT' as const,
       authorId: null,
+      provider: 'openai' as const,
     };
     prisma.message.create
       .mockResolvedValueOnce(message)
@@ -237,9 +247,11 @@ describe('MessagesService', () => {
         role: 'ASSISTANT',
         conversationId,
         authorId: null,
+        provider: 'openai',
       },
       select,
     });
+    expect(prisma.conversation.update).toHaveBeenCalledTimes(2);
   });
 
   it('does not call the model for someone else’s workspace', async () => {

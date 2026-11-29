@@ -10,6 +10,7 @@ const messageSelect = {
   role: true,
   conversationId: true,
   authorId: true,
+  provider: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -20,6 +21,7 @@ export type MessageView = {
   role: MessageRoleName;
   conversationId: string;
   authorId: string | null;
+  provider: LlmProvider | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -66,6 +68,7 @@ export class MessagesService {
         conversationId,
         answer.content,
         'ASSISTANT',
+        answer.provider,
       );
       return { user, assistant, provider: answer.provider };
     } catch (error) {
@@ -82,17 +85,26 @@ export class MessagesService {
     conversationId: string,
     content: string,
     role: MessageRoleName,
+    provider: LlmProvider | null = null,
   ): Promise<MessageView> {
     await this.requireConversation(userId, workspaceId, conversationId);
     try {
-      return await this.prisma.message.create({
-        data: {
-          content,
-          role,
-          conversationId,
-          authorId: role === 'USER' ? userId : null,
-        },
-        select: messageSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.message.create({
+          data: {
+            content,
+            role,
+            conversationId,
+            authorId: role === 'USER' ? userId : null,
+            provider: role === 'ASSISTANT' ? provider : null,
+          },
+          select: messageSelect,
+        });
+        await tx.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: new Date() },
+        });
+        return created;
       });
     } catch (error) {
       if (isForeignKeyViolation(error)) {
