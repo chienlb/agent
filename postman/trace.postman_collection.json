@@ -25,6 +25,10 @@
     {
       "key": "refreshToken",
       "value": ""
+    },
+    {
+      "key": "workspaceId",
+      "value": ""
     }
   ],
   "auth": {
@@ -272,6 +276,173 @@
                   "  pm.expect(pm.response.text()).to.eql('');",
                   "});",
                   "pm.collectionVariables.unset('refreshToken');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Workspaces",
+      "item": [
+        {
+          "name": "Create workspace",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Trace\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/workspaces",
+            "description": "Tạo workspace của user trong access token. Tên từ 1 đến 200 ký tự."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('workspace', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.name).to.eql('Trace');",
+                  "  pm.expect(body.data.id).to.be.a('string');",
+                  "});",
+                  "pm.collectionVariables.set('workspaceId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List workspaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces",
+            "description": "Các workspace của user hiện tại, mới nhất trước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('list', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get workspace",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}",
+            "description": "Workspace không thuộc user hiện tại trả 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('workspace', function () {",
+                  "  pm.expect(body.data.id).to.eql(pm.collectionVariables.get('workspaceId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rename workspace",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Renamed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}",
+            "description": "Đổi tên. Workspace của user khác trả 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('renamed', function () {",
+                  "  pm.expect(body.data.name).to.eql('Renamed');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete workspace",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}",
+            "description": "Xóa workspace của user hiện tại. Body rỗng, status 204."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test('empty body', function () {",
+                  "  pm.expect(pm.response.text()).to.eql('');",
+                  "});",
+                  "pm.collectionVariables.unset('workspaceId');"
                 ]
               }
             }

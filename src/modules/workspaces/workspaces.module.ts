@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../../infrastructure/database/database.module.js';
 import { WorkspacesController } from './workspaces.controller.js';
+import { WorkspacesService } from './workspaces.service.js';
 
 @Module({
-  controllers: [WorkspacesController]
+  imports: [DatabaseModule],
+  controllers: [WorkspacesController],
+  providers: [WorkspacesService],
 })
 export class WorkspacesModule {}

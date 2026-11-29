@@ -88,6 +88,17 @@ describe('AppController (e2e)', () => {
     spy.mockRestore();
   });
 
+  it('GET /workspaces without a token is unauthorized', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/workspaces')
+      .expect(401);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      statusCode: 401,
+    });
+  });
+
   it('GET /missing returns the error envelope', async () => {
     const response = await request(app.getHttpServer())
       .get('/missing')
