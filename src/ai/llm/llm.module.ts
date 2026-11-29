@@ -8,6 +8,15 @@ import { RateLimiterService } from './application/resilience/rate-limiter.servic
 import { TimeoutService } from './application/resilience/timeout.service.js';
 
 @Module({
-  providers: [LlmService, ModelRouterService, FallbackService, RetryService, CircuitBreakerService, RateLimiterService, TimeoutService]
+  providers: [
+    LlmService,
+    ModelRouterService,
+    FallbackService,
+    RetryService,
+    CircuitBreakerService,
+    RateLimiterService,
+    TimeoutService,
+  ],
+  exports: [LlmService],
 })
 export class LlmModule {}

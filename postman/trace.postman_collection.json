@@ -672,6 +672,54 @@
           ]
         },
         {
+          "name": "Reply",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Hello\",\n  \"provider\": \"openai\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/reply",
+            "description": "Lưu message USER, gửi lịch sử theo createdAt tăng dần, rồi lưu message ASSISTANT. `provider` là openai (gpt-5.4-mini), anthropic (claude-haiku-5-5), gemini (gemini-4-hydrogen) hoặc groq (llama-3.3-70b-versatile). Bỏ trống thì dùng key đầu tiên có giá trị, theo thứ tự openai, anthropic, gemini, groq. Provider không có key trả 503 và không giữ message."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('reply', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.user.role).to.eql('USER');",
+                  "  pm.expect(body.data.user.content).to.eql('Hello');",
+                  "  pm.expect(body.data.user.authorId).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.data.assistant.role).to.eql('ASSISTANT');",
+                  "  pm.expect(body.data.assistant.authorId).to.eql(null);",
+                  "  pm.expect(body.data.assistant.content).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.data.assistant.conversationId).to.eql(pm.collectionVariables.get('conversationId'));",
+                  "  pm.expect(body.data.provider).to.be.oneOf(['openai', 'anthropic', 'gemini', 'groq']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "List messages",
           "request": {
             "method": "GET",

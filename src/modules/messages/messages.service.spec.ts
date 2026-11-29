@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import { LlmService } from '../../ai/llm/application/llm.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { MessagesService } from './messages.service.js';
 
@@ -36,7 +38,11 @@ describe('MessagesService', () => {
       deleteMany: vi.fn(),
     },
   };
-  const service = new MessagesService(prisma as unknown as PrismaService);
+  const llm = { complete: vi.fn() };
+  const service = new MessagesService(
+    prisma as unknown as PrismaService,
+    llm as unknown as LlmService,
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -191,5 +197,85 @@ describe('MessagesService', () => {
     await expect(
       service.remove(userId, workspaceId, conversationId, message.id),
     ).rejects.toThrow('Message not found');
+  });
+
+  it('asks the model with the conversation in created order and stores both messages', async () => {
+    const prior = {
+      ...message,
+      id: '55555555-5555-4555-8555-555555555555',
+      content: 'Be brief',
+      role: 'SYSTEM' as const,
+      authorId: null,
+      createdAt: new Date('2026-11-28T00:00:00.000Z'),
+    };
+    const assistant = {
+      ...message,
+      id: '66666666-6666-4666-8666-666666666666',
+      content: 'Hi',
+      role: 'ASSISTANT' as const,
+      authorId: null,
+    };
+    prisma.message.create
+      .mockResolvedValueOnce(message)
+      .mockResolvedValueOnce(assistant);
+    prisma.message.findMany.mockResolvedValue([prior, message]);
+    llm.complete.mockResolvedValue({ content: 'Hi', provider: 'openai' });
+
+    await expect(
+      service.reply(userId, workspaceId, conversationId, 'Hello', 'groq'),
+    ).resolves.toEqual({ user: message, assistant, provider: 'openai' });
+    expect(llm.complete).toHaveBeenCalledWith(
+      [
+        { role: 'SYSTEM', content: 'Be brief' },
+        { role: 'USER', content: 'Hello' },
+      ],
+      'groq',
+    );
+    expect(prisma.message.create).toHaveBeenNthCalledWith(2, {
+      data: {
+        content: 'Hi',
+        role: 'ASSISTANT',
+        conversationId,
+        authorId: null,
+      },
+      select,
+    });
+  });
+
+  it('does not call the model for someone else’s workspace', async () => {
+    prisma.workspace.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.reply(userId, workspaceId, conversationId, 'Hello'),
+    ).rejects.toThrow('Workspace not found');
+    expect(llm.complete).not.toHaveBeenCalled();
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it('does not call the model when the conversation is not in the workspace', async () => {
+    prisma.conversation.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.reply(userId, workspaceId, conversationId, 'Hello'),
+    ).rejects.toThrow('Conversation not found');
+    expect(llm.complete).not.toHaveBeenCalled();
+    expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it('removes the user message when the model does not answer', async () => {
+    prisma.message.create.mockResolvedValue(message);
+    prisma.message.findMany.mockResolvedValue([message]);
+    llm.complete.mockRejectedValue(
+      new ServiceUnavailableException('Language model is not configured'),
+    );
+    prisma.message.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(
+      service.reply(userId, workspaceId, conversationId, 'Hello'),
+    ).rejects.toThrow('Language model is not configured');
+    expect(prisma.message.create).toHaveBeenCalledTimes(1);
+    expect(prisma.message.deleteMany).toHaveBeenCalledWith({
+      where: { id: message.id, conversationId },
+    });
   });
 });

@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { LlmService } from '../../ai/llm/application/llm.service.js';
+import type { LlmProvider } from '../../ai/llm/application/providers.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type { MessageRoleName } from './messages.schemas.js';
 
@@ -22,9 +24,57 @@ export type MessageView = {
   updatedAt: Date;
 };
 
+export type ReplyView = {
+  user: MessageView;
+  assistant: MessageView;
+  provider: LlmProvider;
+};
+
 @Injectable()
 export class MessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly llm: LlmService,
+  ) {}
+
+  async reply(
+    userId: string,
+    workspaceId: string,
+    conversationId: string,
+    content: string,
+    provider?: LlmProvider,
+  ): Promise<ReplyView> {
+    const user = await this.create(
+      userId,
+      workspaceId,
+      conversationId,
+      content,
+      'USER',
+    );
+    try {
+      const history = await this.list(userId, workspaceId, conversationId);
+      const answer = await this.llm.complete(
+        history.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+        provider,
+      );
+      const assistant = await this.create(
+        userId,
+        workspaceId,
+        conversationId,
+        answer.content,
+        'ASSISTANT',
+      );
+      return { user, assistant, provider: answer.provider };
+    } catch (error) {
+      await this.remove(userId, workspaceId, conversationId, user.id).catch(
+        () => undefined,
+      );
+      throw error;
+    }
+  }
 
   async create(
     userId: string,

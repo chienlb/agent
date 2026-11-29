@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { llmProviders } from '../../ai/llm/application/providers.js';
 
 export const workspaceIdSchema = z.uuid();
 export const conversationIdSchema = z.uuid();
@@ -19,3 +20,10 @@ export const updateMessageSchema = z.object({
 });
 
 export type UpdateMessageBody = z.infer<typeof updateMessageSchema>;
+
+export const replySchema = z.object({
+  content: z.string().trim().min(1).max(100_000),
+  provider: z.enum(llmProviders).optional(),
+});
+
+export type ReplyBody = z.infer<typeof replySchema>;

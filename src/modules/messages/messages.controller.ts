@@ -15,9 +15,11 @@ import {
   conversationIdSchema,
   createMessageSchema,
   messageIdSchema,
+  replySchema,
   updateMessageSchema,
   workspaceIdSchema,
   type CreateMessageBody,
+  type ReplyBody,
   type UpdateMessageBody,
 } from './messages.schemas.js';
 import { MessagesService } from './messages.service.js';
@@ -42,6 +44,28 @@ export class MessagesController {
         conversationId,
         body.content,
         body.role,
+      );
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
+  }
+
+  @Post('reply')
+  @HttpCode(201)
+  async reply(
+    @CurrentUser() user: AuthUser,
+    @Param('workspaceId', { schema: workspaceIdSchema }) workspaceId: string,
+    @Param('conversationId', { schema: conversationIdSchema })
+    conversationId: string,
+    @Body({ schema: replySchema }) body: ReplyBody,
+  ) {
+    try {
+      return await this.messages.reply(
+        user.id,
+        workspaceId,
+        conversationId,
+        body.content,
+        body.provider,
       );
     } catch (error) {
       throw normalizeApiError(error);
