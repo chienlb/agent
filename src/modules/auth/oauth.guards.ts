@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request, Response } from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -70,8 +71,9 @@ function redirectOAuthError(
   response: Response,
   provider: OAuthProvider,
   error: unknown,
+  config: ConfigService,
 ): void {
-  const settings = getOAuthSettings(provider);
+  const settings = getOAuthSettings(provider, config);
   response.clearCookie(cookieName(provider), {
     path: new URL(settings.callbackUrl).pathname,
   });
@@ -89,10 +91,11 @@ function redirectOAuthError(
 function prepareOAuthStart(
   context: ExecutionContext,
   provider: OAuthProvider,
+  config: ConfigService,
 ): boolean {
   const request = context.switchToHttp().getRequest<OAuthRequest>();
   const response = context.switchToHttp().getResponse<Response>();
-  const settings = getConfiguredOAuthSettings(provider);
+  const settings = getConfiguredOAuthSettings(provider, config);
   if (!settings) {
     throw new UnauthorizedException(`${provider} login is not configured`);
   }
@@ -119,26 +122,31 @@ function prepareOAuthStart(
 async function authenticateOAuthCallback(
   context: ExecutionContext,
   provider: OAuthProvider,
+  config: ConfigService,
   authenticate: () => boolean | Promise<boolean> | Observable<boolean>,
 ): Promise<boolean> {
   const request = context.switchToHttp().getRequest<Request>();
   const response = context.switchToHttp().getResponse<Response>();
   try {
-    if (!getConfiguredOAuthSettings(provider)) {
+    if (!getConfiguredOAuthSettings(provider, config)) {
       throw new UnauthorizedException(`${provider} login is not configured`);
     }
     assertOAuthState(request, provider);
     return await resolveGuardResult(authenticate());
   } catch (error) {
-    redirectOAuthError(response, provider, error);
+    redirectOAuthError(response, provider, error, config);
     return false;
   }
 }
 
 @Injectable()
 export class GoogleOAuthStartGuard extends AuthGuard('google') {
+  constructor(private readonly config: ConfigService) {
+    super();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!prepareOAuthStart(context, 'google')) return false;
+    if (!prepareOAuthStart(context, 'google', this.config)) return false;
     return resolveGuardResult(super.canActivate(context));
   }
 
@@ -150,8 +158,12 @@ export class GoogleOAuthStartGuard extends AuthGuard('google') {
 
 @Injectable()
 export class GithubOAuthStartGuard extends AuthGuard('github') {
+  constructor(private readonly config: ConfigService) {
+    super();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!prepareOAuthStart(context, 'github')) return false;
+    if (!prepareOAuthStart(context, 'github', this.config)) return false;
     return resolveGuardResult(super.canActivate(context));
   }
 
@@ -163,8 +175,12 @@ export class GithubOAuthStartGuard extends AuthGuard('github') {
 
 @Injectable()
 export class GoogleOAuthCallbackGuard extends AuthGuard('google') {
+  constructor(private readonly config: ConfigService) {
+    super();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    return authenticateOAuthCallback(context, 'google', () =>
+    return authenticateOAuthCallback(context, 'google', this.config, () =>
       super.canActivate(context),
     );
   }
@@ -176,8 +192,12 @@ export class GoogleOAuthCallbackGuard extends AuthGuard('google') {
 
 @Injectable()
 export class GithubOAuthCallbackGuard extends AuthGuard('github') {
+  constructor(private readonly config: ConfigService) {
+    super();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    return authenticateOAuthCallback(context, 'github', () =>
+    return authenticateOAuthCallback(context, 'github', this.config, () =>
       super.canActivate(context),
     );
   }

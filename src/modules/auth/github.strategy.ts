@@ -22,19 +22,12 @@ export class GithubStrategy extends PassportStrategy(
   'github',
 ) {
   constructor(config: ConfigService) {
-    const settings = getOAuthSettings('github');
+    const settings = getOAuthSettings('github', config);
 
     super({
-      clientID:
-        config.get<string>('GITHUB_CLIENT_ID') ||
-        settings.clientId ||
-        'oauth-disabled',
-      clientSecret:
-        config.get<string>('GITHUB_CLIENT_SECRET') ||
-        settings.clientSecret ||
-        'oauth-disabled',
-      callbackURL:
-        config.get<string>('GITHUB_CALLBACK_URL') || settings.callbackUrl,
+      clientID: settings.clientId || 'oauth-disabled',
+      clientSecret: settings.clientSecret || 'oauth-disabled',
+      callbackURL: settings.callbackUrl,
       scope: ['read:user', 'user:email'],
       allRawEmails: true,
     });

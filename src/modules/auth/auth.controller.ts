@@ -10,6 +10,7 @@ import {
   HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import {
@@ -36,7 +37,10 @@ import type { AuthUser } from './auth-user.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -111,7 +115,7 @@ export class AuthController {
     response: Response,
     provider: OAuthProvider,
   ): Promise<void> {
-    const settings = getOAuthSettings(provider);
+    const settings = getOAuthSettings(provider, this.config);
     const callbackPath = new URL(settings.callbackUrl).pathname;
     try {
       const identity = (request as Request & { user?: OAuthIdentity }).user;

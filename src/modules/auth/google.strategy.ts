@@ -14,19 +14,12 @@ export class GoogleStrategy extends PassportStrategy(
   'google',
 ) {
   constructor(config: ConfigService) {
-    const settings = getOAuthSettings('google');
+    const settings = getOAuthSettings('google', config);
 
     super({
-      clientID:
-        config.get<string>('GOOGLE_CLIENT_ID') ||
-        settings.clientId ||
-        'oauth-disabled',
-      clientSecret:
-        config.get<string>('GOOGLE_CLIENT_SECRET') ||
-        settings.clientSecret ||
-        'oauth-disabled',
-      callbackURL:
-        config.get<string>('GOOGLE_CALLBACK_URL') || settings.callbackUrl,
+      clientID: settings.clientId || 'oauth-disabled',
+      clientSecret: settings.clientSecret || 'oauth-disabled',
+      callbackURL: settings.callbackUrl,
       scope: ['openid', 'email', 'profile'],
     });
   }
