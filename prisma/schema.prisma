@@ -12,6 +12,7 @@ model User {
   email        String   @unique
   passwordHash String?
   githubId     String?  @unique
+  googleId     String?  @unique
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 

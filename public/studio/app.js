@@ -56,12 +56,12 @@ boot();
 
 async function boot() {
   render();
-  const oauthError = new URLSearchParams(window.location.search).get('github_error');
+  const searchParams = new URLSearchParams(window.location.search);
+  const oauthError =
+    searchParams.get('github_error') || searchParams.get('google_error');
   if (oauthError) {
-    const message =
-      new URLSearchParams(window.location.search).get('message') ||
-      'Đăng nhập GitHub thất bại';
-    showError(new Error(decodeURIComponent(message)));
+    const message = searchParams.get('message') || 'Đăng nhập OAuth thất bại';
+    showError(new Error(message));
     window.history.replaceState(null, '', '/studio');
   }
   if (!state.session) {

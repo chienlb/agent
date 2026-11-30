@@ -242,6 +242,153 @@ export class AuthController {
     }
   }
 
+  @Public()
+  @Get('google')
+  google(@Req() request: Request, @Res() response: Response) {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const callbackUrl =
+      process.env.GOOGLE_CALLBACK_URL ??
+      `http://localhost:${process.env.PORT ?? 3000}/auth/google/callback`;
+    if (!clientId) {
+      throw new UnauthorizedException('Google login is not configured');
+    }
+
+    const callback = new URL(callbackUrl);
+    const requestOrigin = `${request.protocol}://${request.get('host')}`;
+    if (requestOrigin !== callback.origin) {
+      response.redirect(new URL('/auth/google', callback).toString());
+      return;
+    }
+
+    const state = randomBytes(32).toString('hex');
+    response.cookie('trace.google_state', state, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: callback.protocol === 'https:',
+      maxAge: 10 * 60 * 1000,
+      path: callback.pathname,
+    });
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: callbackUrl,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+    });
+    response.redirect(
+      `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    );
+  }
+
+  @Public()
+  @Get('google/callback')
+  async googleCallback(
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    const callbackUrl =
+      process.env.GOOGLE_CALLBACK_URL ??
+      `http://localhost:${process.env.PORT ?? 3000}/auth/google/callback`;
+    const callbackPath = new URL(callbackUrl).pathname;
+    try {
+      if (!code || !state) {
+        throw new UnauthorizedException('Invalid Google login state');
+      }
+
+      const savedState = readCookie(
+        request.headers.cookie,
+        'trace.google_state',
+      );
+      if (!savedState) {
+        throw new UnauthorizedException(
+          'Google login cookie is missing; start login again using the callback hostname',
+        );
+      }
+      if (!safeEqual(state, savedState)) {
+        throw new UnauthorizedException(
+          'Google login state does not match; start login again',
+        );
+      }
+
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+      if (!clientId || !clientSecret) {
+        throw new UnauthorizedException('Google login is not configured');
+      }
+
+      const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          client_id: clientId,
+          client_secret: clientSecret,
+          code,
+          grant_type: 'authorization_code',
+          redirect_uri: callbackUrl,
+        }),
+      });
+      if (!tokenResponse.ok) {
+        throw new UnauthorizedException('Google authorization failed');
+      }
+
+      const token = (await tokenResponse.json()) as {
+        access_token?: string;
+      };
+      if (!token.access_token) {
+        throw new UnauthorizedException('Google authorization failed');
+      }
+
+      const profileResponse = await fetch(
+        'https://openidconnect.googleapis.com/v1/userinfo',
+        {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token.access_token}`,
+          },
+        },
+      );
+      if (!profileResponse.ok) {
+        throw new UnauthorizedException('Could not read Google profile');
+      }
+
+      const profile = (await profileResponse.json()) as {
+        sub?: string;
+        email?: string;
+        email_verified?: boolean;
+      };
+      const email = profile.email?.trim().toLowerCase();
+      if (!profile.sub || !email || profile.email_verified !== true) {
+        throw new UnauthorizedException('A verified Google email is required');
+      }
+
+      const session = await this.auth.googleLogin(profile.sub, email);
+      response.clearCookie('trace.google_state', { path: callbackPath });
+      const params = new URLSearchParams({
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        expiresIn: String(session.expiresIn),
+        email: session.user.email,
+      });
+      response.redirect(`/studio#${params.toString()}`);
+    } catch (error) {
+      response.clearCookie('trace.google_state', { path: callbackPath });
+      const message =
+        error instanceof Error ? error.message : 'Google login failed';
+      const status = error instanceof UnauthorizedException ? 401 : 500;
+      const params = new URLSearchParams({
+        google_error: String(status),
+        message,
+      });
+      response.redirect(`/studio?${params.toString()}`);
+    }
+  }
+
   @Get('me')
   @HttpCode(200)
   me(@CurrentUser() user: AuthUser) {

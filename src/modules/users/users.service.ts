@@ -60,6 +60,13 @@ export class UsersService {
     });
   }
 
+  async findByGoogleId(googleId: string): Promise<AuthUser | null> {
+    return this.prisma.user.findUnique({
+      where: { googleId },
+      select: { id: true, email: true },
+    });
+  }
+
   async createGithub(email: string, githubId: string): Promise<AuthUser> {
     try {
       return await this.prisma.user.create({
@@ -74,10 +81,32 @@ export class UsersService {
     }
   }
 
+  async createGoogle(email: string, googleId: string): Promise<AuthUser> {
+    try {
+      return await this.prisma.user.create({
+        data: { email, googleId, passwordHash: null },
+        select: { id: true, email: true },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already registered');
+      }
+      throw error;
+    }
+  }
+
   async linkGithub(id: string, githubId: string): Promise<AuthUser> {
     return this.prisma.user.update({
       where: { id },
       data: { githubId },
+      select: { id: true, email: true },
+    });
+  }
+
+  async linkGoogle(id: string, googleId: string): Promise<AuthUser> {
+    return this.prisma.user.update({
+      where: { id },
+      data: { googleId },
       select: { id: true, email: true },
     });
   }

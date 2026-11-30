@@ -34,7 +34,9 @@ export const envSchema = z.object({
         .map((item) => item.trim())
         .filter((item) => item.length > 0),
     )
-    .pipe(z.array(z.string().refine(isOrigin, 'must be an origin without a path'))),
+    .pipe(
+      z.array(z.string().refine(isOrigin, 'must be an origin without a path')),
+    ),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 
   OPENAI_API_KEY: optionalSecret,
@@ -45,6 +47,9 @@ export const envSchema = z.object({
   GITHUB_CLIENT_ID: optionalSecret,
   GITHUB_CLIENT_SECRET: optionalSecret,
   GITHUB_CALLBACK_URL: z.string().url().optional(),
+  GOOGLE_CLIENT_ID: optionalSecret,
+  GOOGLE_CLIENT_SECRET: optionalSecret,
+  GOOGLE_CALLBACK_URL: z.string().url().optional(),
 
   OBSERVE_APP_KEY: optionalSecret,
   OBSERVE_APP_SECRET: optionalSecret,

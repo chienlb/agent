@@ -25,12 +25,12 @@ Bộ request Postman nằm ở `postman/trace.postman_collection.json`.
 
 Key model để trống thì provider đó không được gọi:
 
-| Biến | Model |
-| --- | --- |
-| `OPENAI_API_KEY` | `gpt-5.4-mini` |
-| `ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
-| `GEMINI_API_KEY` | `gemini-4-hydrogen` |
-| `GROQ_API_KEY` | `openai/gpt-oss-120b` |
+| Biến                | Model                 |
+| ------------------- | --------------------- |
+| `OPENAI_API_KEY`    | `gpt-5.4-mini`        |
+| `ANTHROPIC_API_KEY` | `claude-haiku-5-5`    |
+| `GEMINI_API_KEY`    | `gemini-4-hydrogen`   |
+| `GROQ_API_KEY`      | `openai/gpt-oss-120b` |
 
 Bỏ trống `provider` thì reply dùng key đầu tiên có giá trị, theo thứ tự OpenAI, Anthropic, Gemini, Groq. Gọi đúng tên mà key trống trả 503. Không key nào có giá trị cũng trả 503. Model lỗi hoặc trả nội dung rỗng thì 502, và câu của người dùng không được giữ lại.
 
@@ -44,16 +44,16 @@ Thành công trả `{ success, data, meta.geoip }`. Lỗi trả `{ success: fals
 
 Đăng ký (`POST /auth/register`, mật khẩu từ 8 ký tự) và đăng nhập (`POST /auth/login`) trả user, access token và refresh token. `POST /auth/refresh` nhận `refreshToken`. `POST /auth/logout` nhận `refreshToken` và trả 204. `GET /auth/me` trả `{ id, email }`.
 
-Studio cũng hỗ trợ đăng nhập bằng GitHub qua `GET /auth/github`. Tạo OAuth App trên GitHub với callback URL `http://localhost:3001/auth/github/callback` nếu app chạy cổng 3001, rồi đặt `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` và `GITHUB_CALLBACK_URL` trong `.env`.
+Studio hỗ trợ đăng nhập GitHub qua `GET /auth/github` và Google qua `GET /auth/google`. Tạo OAuth client tương ứng, cấu hình callback URL `http://localhost:3001/auth/github/callback` hoặc `http://localhost:3001/auth/google/callback`, rồi đặt các biến `GITHUB_*` hoặc `GOOGLE_*` trong `.env`. Google OAuth yêu cầu email được xác minh. Sau khi thêm Google OAuth, áp dụng migration bằng `pnpm exec prisma migrate deploy`.
 
 Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về workspace đó. Message thuộc về hội thoại đó. Bản ghi của người khác trả 404, cùng câu với bản ghi không tồn tại.
 
-| Việc | Route |
-| --- | --- |
-| Workspace | `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`, `PATCH /workspaces/:id`, `DELETE /workspaces/:id` |
-| Hội thoại | `POST /workspaces/:workspaceId/conversations`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
-| Message | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
-| Reply | `POST .../messages/reply` |
+| Việc      | Route                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace | `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`, `PATCH /workspaces/:id`, `DELETE /workspaces/:id`                  |
+| Hội thoại | `POST /workspaces/:workspaceId/conversations`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id`                          |
+| Message   | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
+| Reply     | `POST .../messages/reply`                                                                                                        |
 
 `name` của workspace và hội thoại dài tối đa 200 ký tự. Danh sách workspace sắp theo `createdAt` giảm dần. Danh sách hội thoại sắp theo `updatedAt` giảm dần. Danh sách message sắp theo `createdAt` tăng dần.
 

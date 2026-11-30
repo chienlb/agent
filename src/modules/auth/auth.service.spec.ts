@@ -8,9 +8,12 @@ describe('AuthService', () => {
   const users = {
     create: vi.fn(),
     createGithub: vi.fn(),
+    createGoogle: vi.fn(),
     findByEmail: vi.fn(),
     findByGithubId: vi.fn(),
+    findByGoogleId: vi.fn(),
     linkGithub: vi.fn(),
+    linkGoogle: vi.fn(),
     findCredentials: vi.fn(),
     updatePasswordHash: vi.fn(),
   };
@@ -93,14 +96,40 @@ describe('AuthService', () => {
       refreshToken: 'refresh',
     });
 
-    await expect(
-      service.githubLogin('12345', 'a@b.com'),
-    ).resolves.toEqual({
+    await expect(service.githubLogin('12345', 'a@b.com')).resolves.toEqual({
       user: { id: 'user-1', email: 'a@b.com' },
       accessToken: 'access',
       expiresIn: 900,
       refreshToken: 'refresh',
     });
     expect(users.linkGithub).toHaveBeenCalledWith('user-1', '12345');
+  });
+
+  it('links an existing email to Google', async () => {
+    users.findByGoogleId.mockResolvedValue(null);
+    users.findByEmail.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@b.com',
+    });
+    users.linkGoogle.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@b.com',
+    });
+    tokens.issue.mockResolvedValue({
+      accessToken: 'access',
+      expiresIn: 900,
+      refreshToken: 'refresh',
+    });
+
+    await expect(
+      service.googleLogin('google-sub-1', 'a@b.com'),
+    ).resolves.toEqual({
+      user: { id: 'user-1', email: 'a@b.com' },
+      accessToken: 'access',
+      expiresIn: 900,
+      refreshToken: 'refresh',
+    });
+    expect(users.linkGoogle).toHaveBeenCalledWith('user-1', 'google-sub-1');
+    expect(tokens.issue).toHaveBeenCalledWith('user-1', { method: 'google' });
   });
 });

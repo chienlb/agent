@@ -44,14 +44,13 @@ export class AuthService {
         await this.passwordHasher.hash(password),
       );
     }
-    const issued = await this.tokens.issue(found.user.id, { method: 'password' });
+    const issued = await this.tokens.issue(found.user.id, {
+      method: 'password',
+    });
     return { user: found.user, ...issued };
   }
 
-  async githubLogin(
-    githubId: string,
-    email: string,
-  ): Promise<AuthSession> {
+  async githubLogin(githubId: string, email: string): Promise<AuthSession> {
     let user = await this.users.findByGithubId(githubId);
     if (!user) {
       user = await this.users.findByEmail(email);
@@ -60,6 +59,18 @@ export class AuthService {
         : await this.users.createGithub(email, githubId);
     }
     const issued = await this.tokens.issue(user.id, { method: 'github' });
+    return { user, ...issued };
+  }
+
+  async googleLogin(googleId: string, email: string): Promise<AuthSession> {
+    let user = await this.users.findByGoogleId(googleId);
+    if (!user) {
+      user = await this.users.findByEmail(email);
+      user = user
+        ? await this.users.linkGoogle(user.id, googleId)
+        : await this.users.createGoogle(email, googleId);
+    }
+    const issued = await this.tokens.issue(user.id, { method: 'google' });
     return { user, ...issued };
   }
 
