@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { LlmService } from '../../ai/llm/application/llm.service.js';
 import type { LlmProvider } from '../../ai/llm/application/providers.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
@@ -34,6 +39,8 @@ export type ReplyView = {
 
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly llm: LlmService,
@@ -72,10 +79,109 @@ export class MessagesService {
       );
       return { user, assistant, provider: answer.provider };
     } catch (error) {
-      await this.remove(userId, workspaceId, conversationId, user.id).catch(
-        () => undefined,
+      await this.removeFailedUserMessage(
+        userId,
+        workspaceId,
+        conversationId,
+        user.id,
       );
       throw error;
+    }
+  }
+
+  async replyStream(
+    userId: string,
+    workspaceId: string,
+    conversationId: string,
+    content: string,
+    provider?: LlmProvider,
+  ): Promise<AsyncGenerator<string>> {
+    const user = await this.create(
+      userId,
+      workspaceId,
+      conversationId,
+      content,
+      'USER',
+    );
+    try {
+      const history = await this.list(userId, workspaceId, conversationId);
+      return this.streamPreparedReply(
+        userId,
+        workspaceId,
+        conversationId,
+        user,
+        history,
+        provider,
+      );
+    } catch (error) {
+      await this.removeFailedUserMessage(
+        userId,
+        workspaceId,
+        conversationId,
+        user.id,
+      );
+      throw error;
+    }
+  }
+
+  private async *streamPreparedReply(
+    userId: string,
+    workspaceId: string,
+    conversationId: string,
+    user: MessageView,
+    history: readonly MessageView[],
+    requestedProvider?: LlmProvider,
+  ): AsyncGenerator<string> {
+    let responseCompleted = false;
+    let provider: LlmProvider | undefined;
+    let answer = '';
+    try {
+      yield sse('start', { user });
+      for await (const event of this.llm.stream(
+        history.map((message) => ({
+          role: message.role,
+          content: message.content,
+        })),
+        requestedProvider,
+      )) {
+        if (event.type === 'provider') {
+          provider = event.provider;
+          yield sse('provider', { provider });
+        } else {
+          answer += event.text;
+          yield sse('delta', { text: event.text });
+        }
+      }
+
+      if (!provider || answer.trim().length === 0) {
+        throw new Error('Language model returned an empty reply');
+      }
+
+      const assistant = await this.create(
+        userId,
+        workspaceId,
+        conversationId,
+        answer,
+        'ASSISTANT',
+        provider,
+      );
+      responseCompleted = true;
+      yield sse('done', { assistant, provider });
+    } catch (error) {
+      const message =
+        error instanceof HttpException
+          ? error.message
+          : 'Language model request failed';
+      yield sse('error', { message });
+    } finally {
+      if (!responseCompleted) {
+        await this.removeFailedUserMessage(
+          userId,
+          workspaceId,
+          conversationId,
+          user.id,
+        );
+      }
     }
   }
 
@@ -197,6 +303,26 @@ export class MessagesService {
       throw new NotFoundException('Conversation not found');
     }
   }
+
+  private async removeFailedUserMessage(
+    userId: string,
+    workspaceId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<void> {
+    try {
+      await this.remove(userId, workspaceId, conversationId, messageId);
+    } catch (error) {
+      this.logger.error(
+        `Could not remove failed user message ${messageId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+}
+
+function sse(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
 function isForeignKeyViolation(error: unknown): boolean {

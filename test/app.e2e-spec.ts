@@ -19,11 +19,14 @@ describe('AppController (e2e)', () => {
       .useValue({
         $connect: async () => undefined,
         $disconnect: async () => undefined,
+        $queryRaw: async () => [{ '?column?': 1 }],
+        agentRun: { findMany: async () => [] },
       })
       .overrideProvider(RedisService)
       .useValue({
         connect: async () => undefined,
         quit: async () => undefined,
+        ping: async () => 'PONG',
       })
       .compile();
 
@@ -52,12 +55,34 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  it('reports liveness and readiness without authentication', async () => {
+    const health = await request(app.getHttpServer())
+      .get('/health')
+      .expect(200);
+    expect(health.body).toMatchObject({
+      success: true,
+      data: { status: 'ok' },
+    });
+
+    const ready = await request(app.getHttpServer()).get('/ready').expect(200);
+    expect(ready.body).toMatchObject({
+      success: true,
+      data: { status: 'ok' },
+    });
+  });
+
   it('registers and executes the permitted clock tool', async () => {
     const tools = app.get(AiTools);
     expect(tools.tools.has('current_time')).toBe(true);
-    const result = await tools.call('current_time', {}, { user: { id: 'test-user' } });
+    const result = await tools.call(
+      'current_time',
+      {},
+      { user: { id: 'test-user' } },
+    );
     expect(result).toEqual({ utc: expect.any(String) });
-    expect(Number.isNaN(Date.parse((result as { utc: string }).utc))).toBe(false);
+    expect(Number.isNaN(Date.parse((result as { utc: string }).utc))).toBe(
+      false,
+    );
   });
 
   it('allows only the configured browser origin', async () => {
@@ -80,9 +105,11 @@ describe('AppController (e2e)', () => {
 
   it('logs GET / in the language of Accept-Language', async () => {
     const messages: string[] = [];
-    const spy = vi.spyOn(Logger.prototype, 'log').mockImplementation((message) => {
-      messages.push(String(message));
-    });
+    const spy = vi
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation((message) => {
+        messages.push(String(message));
+      });
 
     await request(app.getHttpServer())
       .get('/')

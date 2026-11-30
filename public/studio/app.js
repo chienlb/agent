@@ -323,9 +323,9 @@ async function onReply(event) {
     body.provider = state.provider;
   }
   try {
-    await api(
-      `/workspaces/${state.workspaceId}/conversations/${state.conversationId}/messages/reply`,
-      { method: 'POST', auth: true, body },
+    await streamReply(
+      `/workspaces/${state.workspaceId}/conversations/${state.conversationId}/messages/reply/stream`,
+      body,
     );
     draft.value = '';
     await loadMessages();
@@ -335,6 +335,92 @@ async function onReply(event) {
   } finally {
     state.busy = false;
     render();
+  }
+}
+
+async function streamReply(path, body, retried = false) {
+  const headers = { 'content-type': 'application/json' };
+  if (state.session?.accessToken) {
+    headers.authorization = `Bearer ${state.session.accessToken}`;
+  }
+  const response = await fetch(path, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (
+    response.status === 401 &&
+    !retried &&
+    (await refresh())
+  ) {
+    return streamReply(path, body, true);
+  }
+  if (!response.ok) {
+    const json = await response.json().catch(() => null);
+    throw new Error(json?.message || 'Request failed');
+  }
+  if (!response.body) {
+    throw new Error('Streaming response is unavailable');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let assistant = null;
+  let completed = false;
+
+  function handleFrame(frame) {
+    let event = 'message';
+    const dataLines = [];
+    for (const line of frame.split(/\r?\n/)) {
+      if (line.startsWith('event:')) {
+        event = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const data = JSON.parse(dataLines.join('\n'));
+    if (event === 'start') {
+      state.messages.push(data.user);
+      render();
+    } else if (event === 'provider') {
+      assistant = {
+        role: 'ASSISTANT',
+        content: '',
+        provider: data.provider,
+        streaming: true,
+      };
+      state.messages.push(assistant);
+      render();
+    } else if (event === 'delta' && assistant) {
+      assistant.content += data.text;
+      render();
+      thread.scrollTop = thread.scrollHeight;
+    } else if (event === 'error') {
+      throw new Error(data.message || 'Language model request failed');
+    } else if (event === 'done') {
+      completed = true;
+    }
+  }
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      let boundary;
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        handleFrame(frame);
+      }
+      if (done) break;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!completed) {
+    throw new Error('Reply stream ended before completion');
   }
 }
 

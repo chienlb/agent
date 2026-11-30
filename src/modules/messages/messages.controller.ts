@@ -7,7 +7,10 @@ import {
   Param,
   Patch,
   Post,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { Readable } from 'node:stream';
 import { CurrentUser } from '@nestjs/authentication';
 import type { AuthUser } from '../auth/auth-user.js';
 import { normalizeApiError } from '../../common/http/normalize-api-error.js';
@@ -67,6 +70,36 @@ export class MessagesController {
         body.content,
         body.provider,
       );
+    } catch (error) {
+      throw normalizeApiError(error);
+    }
+  }
+
+  @Post('reply/stream')
+  @HttpCode(200)
+  async replyStream(
+    @CurrentUser() user: AuthUser,
+    @Param('workspaceId', { schema: workspaceIdSchema }) workspaceId: string,
+    @Param('conversationId', { schema: conversationIdSchema })
+    conversationId: string,
+    @Body({ schema: replySchema }) body: ReplyBody,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    try {
+      const events = await this.messages.replyStream(
+        user.id,
+        workspaceId,
+        conversationId,
+        body.content,
+        body.provider,
+      );
+      response.set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      return Readable.from(events, { objectMode: false });
     } catch (error) {
       throw normalizeApiError(error);
     }

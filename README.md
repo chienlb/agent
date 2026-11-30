@@ -34,6 +34,8 @@ Key model để trống thì provider đó không được gọi:
 
 Bỏ trống `provider` thì reply dùng key đầu tiên có giá trị, theo thứ tự OpenAI, Anthropic, Gemini, Groq. Gọi đúng tên mà key trống trả 503. Không key nào có giá trị cũng trả 503. Model lỗi hoặc trả nội dung rỗng thì 502, và câu của người dùng không được giữ lại.
 
+Mỗi reply chat giới hạn tổng lịch sử gửi tới provider ở 100.000 ký tự và đầu ra ở 1.024 token. Vượt giới hạn lịch sử trả 413. Studio hiển thị câu trả lời theo thời gian thực; lỗi stream gửi event `error`, không lưu message người dùng nếu provider không hoàn tất thành công.
+
 `CORS_ORIGINS` là danh sách origin, cách nhau bởi dấu phẩy. Để trống thì trình duyệt khác origin không gọi được. `THROTTLE_LIMIT` là số request mỗi 60 giây, theo user đã đăng nhập hoặc theo IP.
 
 ## API
@@ -53,7 +55,9 @@ Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về work
 | Workspace | `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`, `PATCH /workspaces/:id`, `DELETE /workspaces/:id`                  |
 | Hội thoại | `POST /workspaces/:workspaceId/conversations`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id`                          |
 | Message   | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
-| Reply     | `POST .../messages/reply`                                                                                                        |
+| Reply     | `POST .../messages/reply`, `POST .../messages/reply/stream`                                                                      |
+
+`POST .../messages/reply/stream` trả Server-Sent Events (`start`, `provider`, `delta`, `done`, `error`) để giao diện hiển thị token khi sinh. Route JSON `POST .../messages/reply` tiếp tục được hỗ trợ và dùng cùng giới hạn usage.
 
 `name` của workspace và hội thoại dài tối đa 200 ký tự. Danh sách workspace sắp theo `createdAt` giảm dần. Danh sách hội thoại sắp theo `updatedAt` giảm dần. Danh sách message sắp theo `createdAt` tăng dần.
 
@@ -67,7 +71,7 @@ Sau khi áp dụng migration, người dùng đăng nhập có thể tạo agent
 
 Gửi `POST /agents/:id/runs` với `{ "content": "..." }` để bắt đầu nhiệm vụ và nhận ngay ID cùng trạng thái. `GET /agents/:id/runs/:runId` xem trạng thái và bước; `POST /agents/:id/runs/:runId/cancel` huỷ lượt đang chạy. `GET /agents/:id/runs` trả tối đa 50 lượt gần nhất. Các route này yêu cầu đăng nhập và chỉ truy cập agent của người gọi. Route cũ `POST /agents/:id/run` vẫn đợi kết quả và trả `content`, `provider`. Studio tự cập nhật lịch sử mỗi hai giây khi có lượt đang chạy. Các lượt cũ không có dữ liệu bước.
 
-Khi tạo agent, chọn `model` từ danh mục `GET /agents/models` cho provider tương ứng; bỏ trống dùng model mặc định. Agent cũ cũng giữ model mặc định. `allowedTools: ["current_time"]` cho phép model lấy thời gian UTC; mặc định không có tool. Trên Studio, chọn hộp “Cho phép lấy giờ UTC hiện tại”. Mỗi lượt agent được giới hạn 5 lần gọi model, 20.000 token, 1.024 token đầu ra mỗi lần gọi, 120 giây và ngân sách ước tính 0,05 USD. Ngân sách được kiểm tra giữa các lần gọi, nên lần cuối có thể vượt ngưỡng; chi phí phụ thuộc bảng giá và báo cáo usage của provider, không thay thế hạn mức thanh toán tại provider. Bảng giá trong `src/ai/llm/application/agent-models.ts` dùng giá USD cho một triệu token đã kiểm tra ngày 29/11/2026; người vận hành cần cập nhật khi giá thay đổi. Tool call được ghi theo sự kiện khi chạy. Nếu tiến trình dừng đột ngột, run có thể còn `RUNNING`; phục hồi sau restart thuộc bước queue/worker tiếp theo.
+Khi tạo agent, chọn `model` từ danh mục `GET /agents/models` cho provider tương ứng; bỏ trống dùng model mặc định. Agent cũ cũng giữ model mặc định. `allowedTools: ["current_time"]` cho phép model lấy thời gian UTC; mặc định không có tool. Trên Studio, chọn hộp “Cho phép lấy giờ UTC hiện tại”. Mỗi lượt agent được giới hạn 5 lần gọi model, 20.000 token, 1.024 token đầu ra mỗi lần gọi, 120 giây và ngân sách ước tính 0,05 USD. Ngân sách được kiểm tra giữa các lần gọi, nên lần cuối có thể vượt ngưỡng; chi phí phụ thuộc bảng giá và báo cáo usage của provider, không thay thế hạn mức thanh toán tại provider. Bảng giá trong `src/ai/llm/application/agent-models.ts` dùng giá USD cho một triệu token đã kiểm tra ngày 29/11/2026; người vận hành cần cập nhật khi giá thay đổi. Tool call được ghi theo sự kiện khi chạy. Run bị ngắt được đánh dấu `FAILED` sau restart hoặc khi heartbeat quá 150 giây; hệ thống không tự chạy lại để tránh lặp chi phí hoặc side effect.
 
 Để kiểm thử thực với Groq, cấu hình `GROQ_API_KEY` rồi chạy `RUN_AGENT_LIVE_TEST=1 pnpm exec vitest run test/agent-provider.live.spec.ts` (PowerShell: `$env:RUN_AGENT_LIVE_TEST='1'; pnpm exec vitest run test/agent-provider.live.spec.ts`). Lệnh gửi một yêu cầu tới provider và có thể phát sinh phí.
 
@@ -80,6 +84,12 @@ pnpm test
 pnpm run test:e2e
 pnpm run lint
 ```
+
+## Deploy và health checks
+
+Áp dụng migration như một bước release riêng, trước khi cập nhật ứng dụng; không chạy migration từ mỗi instance khi boot. Với đúng `DATABASE_URL` của môi trường deploy, kiểm tra trạng thái bằng `pnpm run db:migrate:status`, sau đó release pipeline chạy `pnpm run db:migrate:deploy`. Chạy `pnpm run db:generate` trước build nếu schema/client thay đổi.
+
+`GET /health` kiểm tra liveness của tiến trình; `GET /ready` kiểm tra PostgreSQL và Redis. Cả hai route public, không bị throttle. Khi run agent không heartbeat trong 150 giây, service đánh dấu run và các step đang chạy là `FAILED` với lý do bị gián đoạn; run không tự chạy lại để tránh lặp phí hoặc tool side effect.
 
 ## Observe
 

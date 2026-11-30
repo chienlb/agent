@@ -34,6 +34,7 @@ import { StorageModule } from './infrastructure/storage/storage.module.js';
 import { RateLimitModule } from './security/rate-limit/rate-limit.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
+import { HealthModule } from './observability/health/health.module.js';
 import { WorkersModule } from './workers/workers.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -81,6 +82,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     StorageModule,
     SecurityModule,
     ObservabilityModule,
+    HealthModule,
     WorkersModule,
   ],
   controllers: [AppController, StudioController],

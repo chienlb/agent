@@ -46,6 +46,7 @@ model AgentRun {
   status      AgentRunStatus @default(RUNNING)
   output      String?
   error       String?
+  heartbeatAt DateTime?      @db.Timestamptz(3)
   provider    LlmProvider
   createdAt   DateTime       @default(now()) @db.Timestamptz(3)
   completedAt DateTime?      @db.Timestamptz(3)

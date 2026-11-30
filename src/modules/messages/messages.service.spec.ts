@@ -30,7 +30,9 @@ const select = {
 
 describe('MessagesService', () => {
   const prisma = {
-    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(prisma)),
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) =>
+      callback(prisma),
+    ),
     workspace: { findFirst: vi.fn() },
     conversation: { findFirst: vi.fn(), update: vi.fn() },
     message: {
@@ -41,7 +43,7 @@ describe('MessagesService', () => {
       deleteMany: vi.fn(),
     },
   };
-  const llm = { complete: vi.fn() };
+  const llm = { complete: vi.fn(), stream: vi.fn() };
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     llm as unknown as LlmService,
@@ -173,7 +175,13 @@ describe('MessagesService', () => {
     });
 
     await expect(
-      service.update(userId, workspaceId, conversationId, message.id, 'Updated'),
+      service.update(
+        userId,
+        workspaceId,
+        conversationId,
+        message.id,
+        'Updated',
+      ),
     ).resolves.toMatchObject({ content: 'Updated' });
     expect(prisma.message.updateMany).toHaveBeenCalledWith({
       where: { id: message.id, conversationId },
@@ -185,7 +193,13 @@ describe('MessagesService', () => {
     prisma.message.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(
-      service.update(userId, workspaceId, conversationId, message.id, 'Updated'),
+      service.update(
+        userId,
+        workspaceId,
+        conversationId,
+        message.id,
+        'Updated',
+      ),
     ).rejects.toThrow('Message not found');
   });
 
@@ -272,6 +286,80 @@ describe('MessagesService', () => {
     ).rejects.toThrow('Conversation not found');
     expect(llm.complete).not.toHaveBeenCalled();
     expect(prisma.message.create).not.toHaveBeenCalled();
+  });
+
+  it('streams provider events and persists the completed assistant response', async () => {
+    const assistant = {
+      ...message,
+      id: '66666666-6666-4666-8666-666666666666',
+      content: 'Hello streamed',
+      role: 'ASSISTANT' as const,
+      authorId: null,
+      provider: 'openai' as const,
+    };
+    prisma.message.create
+      .mockResolvedValueOnce(message)
+      .mockResolvedValueOnce(assistant);
+    prisma.message.findMany.mockResolvedValue([message]);
+    llm.stream.mockImplementation(async function* () {
+      yield { type: 'provider', provider: 'openai' };
+      yield { type: 'delta', text: 'Hello ' };
+      yield { type: 'delta', text: 'streamed' };
+    });
+
+    const events = await service.replyStream(
+      userId,
+      workspaceId,
+      conversationId,
+      'Hi',
+    );
+    const output = [];
+    for await (const event of events) output.push(event);
+
+    expect(output[0]).toContain('event: start');
+    expect(output.some((event) => event.includes('event: provider'))).toBe(
+      true,
+    );
+    expect(output.some((event) => event.includes('"text":"Hello "'))).toBe(
+      true,
+    );
+    expect(output.at(-1)).toContain('event: done');
+    expect(prisma.message.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          content: 'Hello streamed',
+          role: 'ASSISTANT',
+          provider: 'openai',
+        }),
+      }),
+    );
+    expect(prisma.message.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('sends a safe stream error and removes the pending user message', async () => {
+    prisma.message.create.mockResolvedValue(message);
+    prisma.message.findMany.mockResolvedValue([message]);
+    prisma.message.deleteMany.mockResolvedValue({ count: 1 });
+    llm.stream.mockImplementation(async function* () {
+      yield { type: 'provider', provider: 'openai' };
+      throw new ServiceUnavailableException('Language model unavailable');
+    });
+
+    const events = await service.replyStream(
+      userId,
+      workspaceId,
+      conversationId,
+      'Hi',
+    );
+    const output = [];
+    for await (const event of events) output.push(event);
+
+    expect(output.at(-1)).toContain('event: error');
+    expect(output.at(-1)).toContain('Language model unavailable');
+    expect(prisma.message.deleteMany).toHaveBeenCalledWith({
+      where: { id: message.id, conversationId },
+    });
   });
 
   it('removes the user message when the model does not answer', async () => {
