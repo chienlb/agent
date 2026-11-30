@@ -38,6 +38,8 @@ Mỗi reply chat giới hạn tổng lịch sử gửi tới provider ở 100.00
 
 `CORS_ORIGINS` là danh sách origin, cách nhau bởi dấu phẩy. Để trống thì trình duyệt khác origin không gọi được. `THROTTLE_LIMIT` là số request mỗi 60 giây, theo user đã đăng nhập hoặc theo IP.
 
+`CHAT_MONTHLY_REQUEST_LIMIT` là số lần gọi chat tối đa mỗi user trong tháng UTC, mặc định `100`. Mỗi lần gọi được chấp nhận đều tính vào quota, kể cả khi provider lỗi. Dùng `GET /usage` để xem request, token provider báo cáo và chi phí ước tính. Chi phí dùng bảng giá model hiện có và không thay thế hoá đơn chính thức của provider.
+
 ## API
 
 Route khác `GET /`, `GET /studio` và `POST /auth/*` cần header `Authorization: Bearer <accessToken>`.
@@ -56,8 +58,11 @@ Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về work
 | Hội thoại | `POST /workspaces/:workspaceId/conversations`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id`                          |
 | Message   | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
 | Reply     | `POST .../messages/reply`, `POST .../messages/reply/stream`                                                                      |
+| Usage     | `GET /usage`                                                                                                                     |
 
-`POST .../messages/reply/stream` trả Server-Sent Events (`start`, `provider`, `delta`, `done`, `error`) để giao diện hiển thị token khi sinh. Route JSON `POST .../messages/reply` tiếp tục được hỗ trợ và dùng cùng giới hạn usage.
+`POST .../messages/reply/stream` trả Server-Sent Events (`start`, `provider`, `delta`, `done`, `error`) để giao diện hiển thị token khi sinh. Route JSON `POST .../messages/reply` tiếp tục được hỗ trợ và dùng cùng quota. Provider usage được ghi sau khi hoàn tất; nếu provider không trả usage metadata (hoặc stream bị ngắt trước metadata cuối), request vẫn được đếm nhưng token và chi phí có thể không có.
+
+`GET /usage` trả thống kê tháng UTC hiện tại cho user đang đăng nhập: request đã dùng/còn lại, token input/output/tổng và chi phí ước tính. Quota được đặt chỗ nguyên tử theo user để các request đồng thời không vượt giới hạn.
 
 `name` của workspace và hội thoại dài tối đa 200 ký tự. Danh sách workspace sắp theo `createdAt` giảm dần. Danh sách hội thoại sắp theo `updatedAt` giảm dần. Danh sách message sắp theo `createdAt` tăng dần.
 

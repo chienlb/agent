@@ -18,6 +18,7 @@ describe('envSchema', () => {
     expect(env.JWT_EXPIRES_IN).toBe('15m');
     expect(env.CORS_ORIGINS).toEqual([]);
     expect(env.THROTTLE_LIMIT).toBe(100);
+    expect(env.CHAT_MONTHLY_REQUEST_LIMIT).toBe(100);
     expect(env.OPENAI_API_KEY).toBeUndefined();
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.GEMINI_API_KEY).toBeUndefined();
@@ -28,6 +29,15 @@ describe('envSchema', () => {
     const env = envSchema.parse({ ...validEnv, PORT: '4100' });
 
     expect(env.PORT).toBe(4100);
+  });
+
+  it('coerces a configured monthly chat request limit', () => {
+    const env = envSchema.parse({
+      ...validEnv,
+      CHAT_MONTHLY_REQUEST_LIMIT: '250',
+    });
+
+    expect(env.CHAT_MONTHLY_REQUEST_LIMIT).toBe(250);
   });
 
   it('rejects a JWT secret shorter than 32 characters', () => {

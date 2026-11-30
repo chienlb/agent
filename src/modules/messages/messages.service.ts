@@ -7,6 +7,7 @@ import {
 import { LlmService } from '../../ai/llm/application/llm.service.js';
 import type { LlmProvider } from '../../ai/llm/application/providers.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { UsageService } from '../usage/usage.service.js';
 import type { MessageRoleName } from './messages.schemas.js';
 
 const messageSelect = {
@@ -44,6 +45,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly llm: LlmService,
+    private readonly usage: UsageService,
   ) {}
 
   async reply(
@@ -60,8 +62,11 @@ export class MessagesService {
       content,
       'USER',
     );
+    let usageRequestId: string | undefined;
+    let usageRecorded = false;
     try {
       const history = await this.list(userId, workspaceId, conversationId);
+      usageRequestId = await this.usage.reserveRequest(userId);
       const answer = await this.llm.complete(
         history.map((message) => ({
           role: message.role,
@@ -69,6 +74,14 @@ export class MessagesService {
         })),
         provider,
       );
+      await this.usage.completeRequest(
+        userId,
+        usageRequestId,
+        answer.provider,
+        answer.model,
+        answer.usage,
+      );
+      usageRecorded = true;
       const assistant = await this.create(
         userId,
         workspaceId,
@@ -79,6 +92,9 @@ export class MessagesService {
       );
       return { user, assistant, provider: answer.provider };
     } catch (error) {
+      if (usageRequestId && !usageRecorded) {
+        await this.usage.failRequest(userId, usageRequestId);
+      }
       await this.removeFailedUserMessage(
         userId,
         workspaceId,
@@ -103,8 +119,10 @@ export class MessagesService {
       content,
       'USER',
     );
+    let usageRequestId: string | undefined;
     try {
       const history = await this.list(userId, workspaceId, conversationId);
+      usageRequestId = await this.usage.reserveRequest(userId);
       return this.streamPreparedReply(
         userId,
         workspaceId,
@@ -112,8 +130,12 @@ export class MessagesService {
         user,
         history,
         provider,
+        usageRequestId,
       );
     } catch (error) {
+      if (usageRequestId) {
+        await this.usage.failRequest(userId, usageRequestId);
+      }
       await this.removeFailedUserMessage(
         userId,
         workspaceId,
@@ -130,10 +152,13 @@ export class MessagesService {
     conversationId: string,
     user: MessageView,
     history: readonly MessageView[],
-    requestedProvider?: LlmProvider,
+    requestedProvider: LlmProvider | undefined,
+    usageRequestId: string,
   ): AsyncGenerator<string> {
     let responseCompleted = false;
+    let usageRecorded = false;
     let provider: LlmProvider | undefined;
+    let model: string | undefined;
     let answer = '';
     try {
       yield sse('start', { user });
@@ -146,7 +171,22 @@ export class MessagesService {
       )) {
         if (event.type === 'provider') {
           provider = event.provider;
+          model = event.model;
           yield sse('provider', { provider });
+        } else if (event.type === 'usage') {
+          if (!provider || !model) {
+            throw new Error(
+              'Language model usage was returned without a model',
+            );
+          }
+          await this.usage.completeRequest(
+            userId,
+            usageRequestId,
+            provider,
+            model,
+            event.usage,
+          );
+          usageRecorded = true;
         } else {
           answer += event.text;
           yield sse('delta', { text: event.text });
@@ -174,6 +214,9 @@ export class MessagesService {
           : 'Language model request failed';
       yield sse('error', { message });
     } finally {
+      if (!usageRecorded) {
+        await this.usage.failRequest(userId, usageRequestId);
+      }
       if (!responseCompleted) {
         await this.removeFailedUserMessage(
           userId,

@@ -31,10 +31,20 @@ export type ChatTurn = {
 export type Completion = {
   content: string;
   provider: LlmProvider;
+  model: string;
+  usage: ProviderTokenUsage | null;
+};
+
+export type ProviderTokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
 };
 
 export type LlmStreamEvent =
-  { type: 'provider'; provider: LlmProvider } | { type: 'delta'; text: string };
+  | { type: 'provider'; provider: LlmProvider; model: string }
+  | { type: 'delta'; text: string }
+  | { type: 'usage'; usage: ProviderTokenUsage | null };
 
 @Injectable()
 export class LlmService {
@@ -71,16 +81,20 @@ export class LlmService {
 
     try {
       assertInputSize(messages);
-      const content = await completeWith(
+      const result = await completeWith(
         provider,
         apiKey,
         messages,
         CHAT_MAX_OUTPUT_TOKENS,
       );
-      if (content.length === 0) {
+      if (result.content.length === 0) {
         throw new BadGatewayException('Language model returned an empty reply');
       }
-      return { content, provider };
+      return {
+        ...result,
+        provider,
+        model: llmProviderModel[provider],
+      };
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
@@ -130,19 +144,24 @@ export class LlmService {
     }
     assertInputSize(messages);
 
-    yield { type: 'provider', provider };
+    yield { type: 'provider', provider, model: llmProviderModel[provider] };
     try {
       let receivedText = false;
-      for await (const text of streamWith(
+      let usage: ProviderTokenUsage | null = null;
+      for await (const event of streamWith(
         provider,
         apiKey,
         messages,
         CHAT_MAX_OUTPUT_TOKENS,
       )) {
-        if (!text) continue;
-        receivedText = true;
-        yield { type: 'delta', text };
+        if (event.type === 'usage') {
+          usage = event.usage;
+        } else if (event.text) {
+          receivedText = true;
+          yield { type: 'delta', text: event.text };
+        }
       }
+      yield { type: 'usage', usage };
       if (!receivedText) {
         throw new BadGatewayException('Language model returned an empty reply');
       }
@@ -171,7 +190,7 @@ async function completeWith(
   apiKey: string,
   messages: readonly ChatTurn[],
   maxOutputTokens: number,
-): Promise<string> {
+): Promise<{ content: string; usage: ProviderTokenUsage | null }> {
   if (provider === 'openai') {
     return openAiText(
       new OpenAI({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 }),
@@ -203,6 +222,11 @@ type ChatCompletionClient = {
         max_completion_tokens: number;
       }) => Promise<{
         choices: Array<{ message?: { content?: string | null } | null }>;
+        usage?: {
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          total_tokens?: number;
+        } | null;
       }>;
     };
   };
@@ -213,7 +237,7 @@ async function openAiText(
   model: string,
   messages: readonly ChatTurn[],
   maxOutputTokens: number,
-): Promise<string> {
+): Promise<{ content: string; usage: ProviderTokenUsage | null }> {
   const completion = await client.chat.completions.create({
     model,
     max_completion_tokens: maxOutputTokens,
@@ -222,14 +246,21 @@ async function openAiText(
       content: message.content,
     })),
   });
-  return completion.choices[0]?.message?.content?.trim() ?? '';
+  return {
+    content: completion.choices[0]?.message?.content?.trim() ?? '',
+    usage: tokenUsage(
+      completion.usage?.prompt_tokens,
+      completion.usage?.completion_tokens,
+      completion.usage?.total_tokens,
+    ),
+  };
 }
 
 async function anthropicText(
   apiKey: string,
   messages: readonly ChatTurn[],
   maxOutputTokens: number,
-): Promise<string> {
+): Promise<{ content: string; usage: ProviderTokenUsage | null }> {
   const client = new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
   const system = systemText(messages);
   const result = await client.messages.create({
@@ -241,17 +272,20 @@ async function anthropicText(
       content: message.content,
     })),
   });
-  return result.content
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('')
-    .trim();
+  return {
+    content: result.content
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('')
+      .trim(),
+    usage: tokenUsage(result.usage.input_tokens, result.usage.output_tokens),
+  };
 }
 
 async function geminiText(
   apiKey: string,
   messages: readonly ChatTurn[],
   maxOutputTokens: number,
-): Promise<string> {
+): Promise<{ content: string; usage: ProviderTokenUsage | null }> {
   const ai = new GoogleGenAI({ apiKey });
   const system = systemText(messages);
   const response = await ai.models.generateContent({
@@ -266,7 +300,14 @@ async function geminiText(
       httpOptions: { timeout: TIMEOUT_MS, retryOptions: { attempts: 1 } },
     },
   });
-  return response.text?.trim() ?? '';
+  return {
+    content: response.text?.trim() ?? '',
+    usage: tokenUsage(
+      response.usageMetadata?.promptTokenCount,
+      response.usageMetadata?.candidatesTokenCount,
+      response.usageMetadata?.totalTokenCount,
+    ),
+  };
 }
 
 async function* streamWith(
@@ -274,19 +315,32 @@ async function* streamWith(
   apiKey: string,
   messages: readonly ChatTurn[],
   maxOutputTokens: number,
-): AsyncGenerator<string> {
+): AsyncGenerator<
+  | { type: 'delta'; text: string }
+  | { type: 'usage'; usage: ProviderTokenUsage | null }
+> {
   if (provider === 'openai') {
     const client = new OpenAI({ apiKey, timeout: TIMEOUT_MS, maxRetries: 0 });
     const stream = await client.chat.completions.create({
       model: llmProviderModel.openai,
       messages: toOpenAiMessages(messages),
       max_completion_tokens: maxOutputTokens,
+      stream_options: { include_usage: true },
       stream: true,
     });
+    let usage: ProviderTokenUsage | null = null;
     for await (const chunk of stream) {
+      if (chunk.usage) {
+        usage = tokenUsage(
+          chunk.usage.prompt_tokens,
+          chunk.usage.completion_tokens,
+          chunk.usage.total_tokens,
+        );
+      }
       const text = chunk.choices[0]?.delta.content;
-      if (typeof text === 'string') yield text;
+      if (typeof text === 'string') yield { type: 'delta', text };
     }
+    yield { type: 'usage', usage };
     return;
   }
   if (provider === 'groq') {
@@ -297,10 +351,19 @@ async function* streamWith(
       max_completion_tokens: maxOutputTokens,
       stream: true,
     });
+    let usage: ProviderTokenUsage | null = null;
     for await (const chunk of stream) {
+      if (chunk.x_groq?.usage) {
+        usage = tokenUsage(
+          chunk.x_groq.usage.prompt_tokens,
+          chunk.x_groq.usage.completion_tokens,
+          chunk.x_groq.usage.total_tokens,
+        );
+      }
       const text = chunk.choices[0]?.delta.content;
-      if (typeof text === 'string') yield text;
+      if (typeof text === 'string') yield { type: 'delta', text };
     }
+    yield { type: 'usage', usage };
     return;
   }
   if (provider === 'anthropic') {
@@ -319,14 +382,21 @@ async function* streamWith(
         content: message.content,
       })),
     });
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
     for await (const event of stream) {
-      if (
+      if (event.type === 'message_start') {
+        inputTokens = event.message.usage.input_tokens;
+      } else if (event.type === 'message_delta') {
+        outputTokens = event.usage.output_tokens;
+      } else if (
         event.type === 'content_block_delta' &&
         event.delta.type === 'text_delta'
       ) {
-        yield event.delta.text;
+        yield { type: 'delta', text: event.delta.text };
       }
     }
+    yield { type: 'usage', usage: tokenUsage(inputTokens, outputTokens) };
     return;
   }
 
@@ -344,10 +414,46 @@ async function* streamWith(
       httpOptions: { timeout: TIMEOUT_MS, retryOptions: { attempts: 1 } },
     },
   });
+  let usage: ProviderTokenUsage | null = null;
   for await (const chunk of stream) {
+    if (chunk.usageMetadata) {
+      usage = tokenUsage(
+        chunk.usageMetadata.promptTokenCount,
+        chunk.usageMetadata.candidatesTokenCount,
+        chunk.usageMetadata.totalTokenCount,
+      );
+    }
     const text = chunk.text;
-    if (text) yield text;
+    if (text) yield { type: 'delta', text };
   }
+  yield { type: 'usage', usage };
+}
+
+function tokenUsage(
+  inputTokens: number | undefined,
+  outputTokens: number | undefined,
+  totalTokens?: number,
+): ProviderTokenUsage | null {
+  if (
+    inputTokens === undefined ||
+    outputTokens === undefined ||
+    !Number.isSafeInteger(inputTokens) ||
+    !Number.isSafeInteger(outputTokens) ||
+    inputTokens < 0 ||
+    outputTokens < 0
+  ) {
+    return null;
+  }
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens:
+      totalTokens !== undefined &&
+      Number.isSafeInteger(totalTokens) &&
+      totalTokens >= 0
+        ? totalTokens
+        : inputTokens + outputTokens,
+  };
 }
 
 function toOpenAiMessages(messages: readonly ChatTurn[]) {

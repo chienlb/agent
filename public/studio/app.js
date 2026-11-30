@@ -10,6 +10,7 @@ const state = {
   provider: '',
   busy: false,
   agents: [],
+  usage: null,
   agentId: '',
   agentBusy: false,
   agentModels: {},
@@ -72,7 +73,10 @@ async function boot() {
     state.session.email = me.email;
     saveSession(state.session);
     await loadWorkspaces();
-    await loadAgents().catch(showError);
+    await Promise.all([
+      loadAgents().catch(showError),
+      loadUsage().catch(showError),
+    ]);
   } catch (error) {
     state.session = null;
     saveSession(null);
@@ -101,7 +105,10 @@ async function onAuth(event) {
     saveSession(state.session);
     passwordInput.value = '';
     await loadWorkspaces();
-    await loadAgents().catch(showError);
+    await Promise.all([
+      loadAgents().catch(showError),
+      loadUsage().catch(showError),
+    ]);
   } catch (error) {
     showError(error);
   }
@@ -117,6 +124,7 @@ async function onLogout() {
   state.conversationId = null;
   state.messages = [];
   state.agents = [];
+  state.usage = null;
   state.agentId = '';
   clearTimeout(state.agentPoll);
   document.querySelector('#agent-result').hidden = true;
@@ -333,6 +341,7 @@ async function onReply(event) {
     showError(error);
     await loadMessages().catch(() => undefined);
   } finally {
+    await loadUsage().catch(showError);
     state.busy = false;
     render();
   }
@@ -473,6 +482,11 @@ async function loadMessages() {
   thread.scrollTop = thread.scrollHeight;
 }
 
+async function loadUsage() {
+  state.usage = await api('/usage', { auth: true });
+  render();
+}
+
 async function api(path, options = {}) {
   const headers = {};
   if (options.body !== undefined) {
@@ -525,13 +539,21 @@ async function refresh() {
 
 function render() {
   const signedIn = Boolean(state.session);
+  const quotaExhausted = state.usage?.requests.remaining === 0;
   authForm.hidden = signedIn;
   bench.hidden = !signedIn;
   document.querySelector('#agent-panel').hidden = !signedIn;
   who.hidden = !signedIn;
   who.textContent = state.session?.email ?? '';
-  send.disabled = state.busy;
-  send.textContent = state.busy ? 'Đang trả lời…' : 'Gửi';
+  send.disabled = state.busy || quotaExhausted;
+  send.textContent = state.busy
+    ? 'Đang trả lời…'
+    : quotaExhausted
+      ? 'Hết quota tháng'
+      : 'Gửi';
+  const usageSummary = document.querySelector('#usage-summary');
+  usageSummary.hidden = !signedIn;
+  usageSummary.textContent = formatUsageSummary(state.usage);
   renderPicks(workspaceBox, state.workspaces, state.workspaceId, async (id) => {
     state.workspaceId = id;
     state.conversationId = null;
@@ -555,6 +577,16 @@ function render() {
   });
   renderThread();
   renderProviders();
+}
+
+function formatUsageSummary(usage) {
+  if (!usage) return 'Đang tải usage…';
+  const format = (value) => new Intl.NumberFormat('vi-VN').format(value);
+  const cost =
+    usage.estimatedCostUsd === null
+      ? 'chưa có dữ liệu'
+      : `$${usage.estimatedCostUsd.toFixed(6)}`;
+  return `Tháng này: ${usage.requests.used}/${usage.requests.limit} request · ${format(usage.tokens.total)} tokens · Ước tính ${cost}`;
 }
 
 function renderPicks(container, items, selectedId, onPick) {

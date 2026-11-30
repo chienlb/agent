@@ -7,6 +7,7 @@ import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/infrastructure/database/prisma.service.js';
 import { RedisService } from './../src/infrastructure/redis/redis.service.js';
 import { AiTools } from '@nestjs/ai';
+import { TokenService } from '@nestjs/authentication';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -20,13 +21,26 @@ describe('AppController (e2e)', () => {
         $connect: async () => undefined,
         $disconnect: async () => undefined,
         $queryRaw: async () => [{ '?column?': 1 }],
+        user: {
+          findUnique: async ({ where }: { where: { id: string } }) => ({
+            id: where.id,
+            email: 'test@example.com',
+          }),
+        },
         agentRun: { findMany: async () => [] },
+        chatUsage: { findMany: async () => [] },
       })
       .overrideProvider(RedisService)
       .useValue({
         connect: async () => undefined,
         quit: async () => undefined,
         ping: async () => 'PONG',
+        hset: async () => 1,
+        expireat: async () => 1,
+        set: async () => 'OK',
+        sadd: async () => 1,
+        ttl: async () => 0,
+        expire: async () => 1,
       })
       .compile();
 
@@ -69,6 +83,30 @@ describe('AppController (e2e)', () => {
       success: true,
       data: { status: 'ok' },
     });
+  });
+
+  it('reports monthly usage for the authenticated user', async () => {
+    const userId = '11111111-1111-4111-8111-111111111111';
+    const { accessToken } = await app
+      .get(TokenService)
+      .issue(userId, { method: 'password' });
+    const response = await request(app.getHttpServer())
+      .get('/usage')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      success: true,
+      data: {
+        requests: { used: 0, limit: 100, remaining: 100 },
+        tokens: { input: 0, output: 0, total: 0, reportedRequests: 0 },
+        estimatedCostUsd: null,
+      },
+    });
+  });
+
+  it('requires authentication to read monthly usage', async () => {
+    await request(app.getHttpServer()).get('/usage').expect(401);
   });
 
   it('registers and executes the permitted clock tool', async () => {

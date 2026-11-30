@@ -38,6 +38,7 @@ export const envSchema = z.object({
       z.array(z.string().refine(isOrigin, 'must be an origin without a path')),
     ),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
+  CHAT_MONTHLY_REQUEST_LIMIT: z.coerce.number().int().positive().default(100),
 
   OPENAI_API_KEY: optionalSecret,
   ANTHROPIC_API_KEY: optionalSecret,

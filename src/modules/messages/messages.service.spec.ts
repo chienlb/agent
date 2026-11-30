@@ -1,6 +1,7 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { LlmService } from '../../ai/llm/application/llm.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { UsageService } from '../usage/usage.service.js';
 import { MessagesService } from './messages.service.js';
 
 const userId = '11111111-1111-4111-8111-111111111111';
@@ -44,15 +45,24 @@ describe('MessagesService', () => {
     },
   };
   const llm = { complete: vi.fn(), stream: vi.fn() };
+  const usage = {
+    reserveRequest: vi.fn(),
+    completeRequest: vi.fn(),
+    failRequest: vi.fn(),
+  };
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     llm as unknown as LlmService,
+    usage as unknown as UsageService,
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.workspace.findFirst.mockResolvedValue({ id: workspaceId });
     prisma.conversation.findFirst.mockResolvedValue({ id: conversationId });
+    usage.reserveRequest.mockResolvedValue('usage-request');
+    usage.completeRequest.mockResolvedValue(undefined);
+    usage.failRequest.mockResolvedValue(undefined);
   });
 
   it('stores the caller as author when the role is USER', async () => {
@@ -243,7 +253,12 @@ describe('MessagesService', () => {
       .mockResolvedValueOnce(message)
       .mockResolvedValueOnce(assistant);
     prisma.message.findMany.mockResolvedValue([prior, message]);
-    llm.complete.mockResolvedValue({ content: 'Hi', provider: 'openai' });
+    llm.complete.mockResolvedValue({
+      content: 'Hi',
+      provider: 'openai',
+      model: 'gpt-5.4-mini',
+      usage: { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+    });
 
     await expect(
       service.reply(userId, workspaceId, conversationId, 'Hello', 'groq'),
@@ -266,6 +281,48 @@ describe('MessagesService', () => {
       select,
     });
     expect(prisma.conversation.update).toHaveBeenCalledTimes(2);
+    expect(usage.reserveRequest).toHaveBeenCalledWith(userId);
+    expect(usage.completeRequest).toHaveBeenCalledWith(
+      userId,
+      'usage-request',
+      'openai',
+      'gpt-5.4-mini',
+      { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+    );
+  });
+
+  it('does not call the model or keep a user message when the quota is exhausted', async () => {
+    prisma.message.create.mockResolvedValue(message);
+    prisma.message.deleteMany.mockResolvedValue({ count: 1 });
+    usage.reserveRequest.mockRejectedValue(
+      new Error('Monthly chat request limit reached'),
+    );
+
+    await expect(
+      service.reply(userId, workspaceId, conversationId, 'Hello'),
+    ).rejects.toThrow('Monthly chat request limit reached');
+
+    expect(llm.complete).not.toHaveBeenCalled();
+    expect(prisma.message.deleteMany).toHaveBeenCalledWith({
+      where: { id: message.id, conversationId },
+    });
+  });
+
+  it('rejects an exhausted streaming quota before opening the stream', async () => {
+    prisma.message.create.mockResolvedValue(message);
+    prisma.message.deleteMany.mockResolvedValue({ count: 1 });
+    usage.reserveRequest.mockRejectedValue(
+      new HttpException('Monthly chat request limit reached', 429),
+    );
+
+    await expect(
+      service.replyStream(userId, workspaceId, conversationId, 'Hello'),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(llm.stream).not.toHaveBeenCalled();
+    expect(prisma.message.deleteMany).toHaveBeenCalledWith({
+      where: { id: message.id, conversationId },
+    });
   });
 
   it('does not call the model for someone else’s workspace', async () => {
@@ -302,9 +359,17 @@ describe('MessagesService', () => {
       .mockResolvedValueOnce(assistant);
     prisma.message.findMany.mockResolvedValue([message]);
     llm.stream.mockImplementation(async function* () {
-      yield { type: 'provider', provider: 'openai' };
+      yield {
+        type: 'provider',
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+      };
       yield { type: 'delta', text: 'Hello ' };
       yield { type: 'delta', text: 'streamed' };
+      yield {
+        type: 'usage',
+        usage: { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+      };
     });
 
     const events = await service.replyStream(
@@ -335,6 +400,13 @@ describe('MessagesService', () => {
       }),
     );
     expect(prisma.message.deleteMany).not.toHaveBeenCalled();
+    expect(usage.completeRequest).toHaveBeenCalledWith(
+      userId,
+      'usage-request',
+      'openai',
+      'gpt-5.4-mini',
+      { inputTokens: 10, outputTokens: 3, totalTokens: 13 },
+    );
   });
 
   it('sends a safe stream error and removes the pending user message', async () => {
@@ -342,7 +414,11 @@ describe('MessagesService', () => {
     prisma.message.findMany.mockResolvedValue([message]);
     prisma.message.deleteMany.mockResolvedValue({ count: 1 });
     llm.stream.mockImplementation(async function* () {
-      yield { type: 'provider', provider: 'openai' };
+      yield {
+        type: 'provider',
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+      };
       throw new ServiceUnavailableException('Language model unavailable');
     });
 
@@ -360,6 +436,7 @@ describe('MessagesService', () => {
     expect(prisma.message.deleteMany).toHaveBeenCalledWith({
       where: { id: message.id, conversationId },
     });
+    expect(usage.failRequest).toHaveBeenCalledWith(userId, 'usage-request');
   });
 
   it('removes the user message when the model does not answer', async () => {
@@ -374,6 +451,7 @@ describe('MessagesService', () => {
       service.reply(userId, workspaceId, conversationId, 'Hello'),
     ).rejects.toThrow('Language model is not configured');
     expect(prisma.message.create).toHaveBeenCalledTimes(1);
+    expect(usage.failRequest).toHaveBeenCalledWith(userId, 'usage-request');
     expect(prisma.message.deleteMany).toHaveBeenCalledWith({
       where: { id: message.id, conversationId },
     });

@@ -20,21 +20,40 @@ model User {
   messages   Message[]
   files      File[]
   agents     Agent[]
+  chatUsage  ChatUsage[]
+}
+
+model ChatUsage {
+  id               String          @id @default(uuid()) @db.Uuid
+  userId           String          @db.Uuid
+  provider         LlmProvider?
+  model            String?
+  status           ChatUsageStatus @default(PENDING)
+  inputTokens      Int?
+  outputTokens     Int?
+  totalTokens      Int?
+  estimatedCostUsd Decimal?        @db.Decimal(18, 10)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  completedAt      DateTime?       @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Agent {
-  id           String   @id @default(uuid()) @db.Uuid
-  ownerId      String   @db.Uuid
+  id           String      @id @default(uuid()) @db.Uuid
+  ownerId      String      @db.Uuid
   name         String
   systemPrompt String
   provider     LlmProvider
   model        String?
-  allowedTools String[] @default([])
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  allowedTools String[]    @default([])
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  runs AgentRun[]
+  owner User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  runs  AgentRun[]
 
   @@index([ownerId])
 }
@@ -79,6 +98,12 @@ enum AgentRunStatus {
   CANCELLED
 }
 
+enum ChatUsageStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 model Workspace {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
@@ -107,10 +132,10 @@ model Conversation {
 }
 
 model Message {
-  id             String      @id @default(uuid()) @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
   content        String
   role           MessageRole
-  conversationId String      @db.Uuid
+  conversationId String       @db.Uuid
   authorId       String?      @db.Uuid
   provider       LlmProvider?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
