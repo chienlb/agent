@@ -173,6 +173,14 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  it('requires authentication to access workspace knowledge', async () => {
+    await request(app.getHttpServer())
+      .get(
+        '/workspaces/11111111-1111-4111-8111-111111111111/knowledge/documents',
+      )
+      .expect(401);
+  });
+
   it('GET /workspaces/:id/conversations without a token is unauthorized', async () => {
     const response = await request(app.getHttpServer())
       .get('/workspaces/11111111-1111-4111-8111-111111111111/conversations')

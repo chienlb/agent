@@ -1,4 +1,6 @@
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
+import { ContextBuilderService } from '../../ai/context/context-builder.service.js';
+import { KnowledgeService } from '../../ai/knowledge/application/knowledge.service.js';
 import { LlmService } from '../../ai/llm/application/llm.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
@@ -45,6 +47,8 @@ describe('MessagesService', () => {
     },
   };
   const llm = { complete: vi.fn(), stream: vi.fn() };
+  const contextBuilder = new ContextBuilderService();
+  const knowledge = { search: vi.fn() };
   const usage = {
     reserveRequest: vi.fn(),
     completeRequest: vi.fn(),
@@ -53,6 +57,8 @@ describe('MessagesService', () => {
   const service = new MessagesService(
     prisma as unknown as PrismaService,
     llm as unknown as LlmService,
+    contextBuilder,
+    knowledge as unknown as KnowledgeService,
     usage as unknown as UsageService,
   );
 
@@ -60,6 +66,7 @@ describe('MessagesService', () => {
     vi.clearAllMocks();
     prisma.workspace.findFirst.mockResolvedValue({ id: workspaceId });
     prisma.conversation.findFirst.mockResolvedValue({ id: conversationId });
+    knowledge.search.mockResolvedValue([]);
     usage.reserveRequest.mockResolvedValue('usage-request');
     usage.completeRequest.mockResolvedValue(undefined);
     usage.failRequest.mockResolvedValue(undefined);
@@ -308,6 +315,52 @@ describe('MessagesService', () => {
     });
   });
 
+  it('adds retrieved workspace sources to the standard chat context', async () => {
+    prisma.message.create.mockResolvedValue(message);
+    prisma.message.findMany.mockResolvedValue([message]);
+    knowledge.search.mockResolvedValue([
+      {
+        chunkId: 'chunk-1',
+        documentId: 'document-1',
+        title: 'Architecture',
+        ordinal: 0,
+        content: 'The service stores vectors in pgvector.',
+        similarity: 0.81,
+      },
+    ]);
+    llm.complete.mockResolvedValue({
+      content: 'It uses pgvector.',
+      provider: 'openai',
+      model: 'gpt-5.4-mini',
+      usage: null,
+    });
+
+    await service.reply(
+      userId,
+      workspaceId,
+      conversationId,
+      'Where are vectors stored?',
+    );
+
+    expect(knowledge.search).toHaveBeenCalledWith(
+      userId,
+      workspaceId,
+      'Where are vectors stored?',
+    );
+    expect(llm.complete).toHaveBeenCalledWith(
+      [
+        {
+          role: 'SYSTEM',
+          content: expect.stringContaining(
+            '"label":"[S1]","title":"Architecture","chunk":1,"content":"The service stores vectors in pgvector."',
+          ),
+        },
+        { role: 'USER', content: 'Hello' },
+      ],
+      undefined,
+    );
+  });
+
   it('rejects an exhausted streaming quota before opening the stream', async () => {
     prisma.message.create.mockResolvedValue(message);
     prisma.message.deleteMany.mockResolvedValue({ count: 1 });
@@ -358,6 +411,16 @@ describe('MessagesService', () => {
       .mockResolvedValueOnce(message)
       .mockResolvedValueOnce(assistant);
     prisma.message.findMany.mockResolvedValue([message]);
+    knowledge.search.mockResolvedValue([
+      {
+        chunkId: 'chunk-1',
+        documentId: 'document-1',
+        title: 'Architecture',
+        ordinal: 0,
+        content: 'The service stores vectors in pgvector.',
+        similarity: 0.81,
+      },
+    ]);
     llm.stream.mockImplementation(async function* () {
       yield {
         type: 'provider',
@@ -389,6 +452,18 @@ describe('MessagesService', () => {
       true,
     );
     expect(output.at(-1)).toContain('event: done');
+    expect(llm.stream).toHaveBeenCalledWith(
+      [
+        {
+          role: 'SYSTEM',
+          content: expect.stringContaining(
+            '"label":"[S1]","title":"Architecture","chunk":1',
+          ),
+        },
+        { role: 'USER', content: 'Hello' },
+      ],
+      undefined,
+    );
     expect(prisma.message.create).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({

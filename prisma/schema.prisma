@@ -111,9 +111,11 @@ model Workspace {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  conversations Conversation[]
-  files         File[]
+  owner              User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  conversations      Conversation[]
+  files              File[]
+  knowledgeDocuments KnowledgeDocument[]
+  knowledgeChunks    KnowledgeChunk[]
 
   @@index([ownerId])
 }
@@ -159,6 +161,37 @@ model File {
   uploadedBy User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([workspaceId])
+}
+
+model KnowledgeDocument {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  title       String   @db.VarChar(200)
+  contentHash String   @db.VarChar(64)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chunks    KnowledgeChunk[]
+
+  @@unique([workspaceId, contentHash])
+  @@index([workspaceId, createdAt])
+}
+
+model KnowledgeChunk {
+  id          String                      @id @default(uuid()) @db.Uuid
+  workspaceId String                      @db.Uuid
+  documentId  String                      @db.Uuid
+  ordinal     Int
+  content     String
+  embedding   Unsupported("vector(1536)")
+  createdAt   DateTime                    @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document  KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, ordinal])
+  @@index([workspaceId, documentId])
 }
 
 enum MessageRole {

@@ -5,6 +5,12 @@ import { ContextWindowService } from './context-window.service.js';
 import { TokenCounterService } from './token-counter.service.js';
 
 @Module({
-  providers: [ContextBuilderService, ContextCompressorService, ContextWindowService, TokenCounterService]
+  providers: [
+    ContextBuilderService,
+    ContextCompressorService,
+    ContextWindowService,
+    TokenCounterService,
+  ],
+  exports: [ContextBuilderService],
 })
 export class ContextModule {}

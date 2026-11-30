@@ -32,6 +32,8 @@ Key model để trống thì provider đó không được gọi:
 | `GEMINI_API_KEY`    | `gemini-4-hydrogen`   |
 | `GROQ_API_KEY`      | `openai/gpt-oss-120b` |
 
+`OPENAI_API_KEY` cũng được dùng cho embedding workspace knowledge với `text-embedding-3-small`. Nội dung chunk và câu hỏi được gửi tới OpenAI để tạo embedding; chỉ đưa dữ liệu bạn được phép chia sẻ. Chi phí embedding do OpenAI tính riêng và hiện chưa nằm trong phần chi phí ước tính của `GET /usage`.
+
 Bỏ trống `provider` thì reply dùng key đầu tiên có giá trị, theo thứ tự OpenAI, Anthropic, Gemini, Groq. Gọi đúng tên mà key trống trả 503. Không key nào có giá trị cũng trả 503. Model lỗi hoặc trả nội dung rỗng thì 502, và câu của người dùng không được giữ lại.
 
 Mỗi reply chat giới hạn tổng lịch sử gửi tới provider ở 100.000 ký tự và đầu ra ở 1.024 token. Vượt giới hạn lịch sử trả 413. Studio hiển thị câu trả lời theo thời gian thực; lỗi stream gửi event `error`, không lưu message người dùng nếu provider không hoàn tất thành công.
@@ -59,10 +61,17 @@ Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về work
 | Message   | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
 | Reply     | `POST .../messages/reply`, `POST .../messages/reply/stream`                                                                      |
 | Usage     | `GET /usage`                                                                                                                     |
+| Knowledge | `POST /workspaces/:workspaceId/knowledge/documents`, `GET` danh sách, `DELETE /documents/:documentId`, `POST /search`            |
 
 `POST .../messages/reply/stream` trả Server-Sent Events (`start`, `provider`, `delta`, `done`, `error`) để giao diện hiển thị token khi sinh. Route JSON `POST .../messages/reply` tiếp tục được hỗ trợ và dùng cùng quota. Provider usage được ghi sau khi hoàn tất; nếu provider không trả usage metadata (hoặc stream bị ngắt trước metadata cuối), request vẫn được đếm nhưng token và chi phí có thể không có.
 
 `GET /usage` trả thống kê tháng UTC hiện tại cho user đang đăng nhập: request đã dùng/còn lại, token input/output/tổng và chi phí ước tính. Quota được đặt chỗ nguyên tử theo user để các request đồng thời không vượt giới hạn.
+
+## RAG và vector knowledge
+
+Áp dụng migration `workspace_knowledge_pgvector` trước khi deploy code này. PostgreSQL cần hỗ trợ extension `vector`; nội dung được chia thành chunk 1.200 ký tự với 200 ký tự overlap và lưu embedding 1.536 chiều bằng `text-embedding-3-small`. Mỗi workspace chỉ tìm được tài liệu của chính workspace đó. Vector search hiện tính cosine distance chính xác trên các chunk của workspace và trả tối đa 5 đoạn gần nhất; reply thường và streaming tự thêm các đoạn này vào context với nhãn nguồn `[S1]`, `[S2]`.
+
+Tạo tài liệu bằng `POST /workspaces/:workspaceId/knowledge/documents` với `{ "title": "...", "content": "..." }` (content tối đa 50.000 ký tự). Nội dung trùng trong cùng workspace trả 409. `GET /workspaces/:workspaceId/knowledge/documents` liệt kê tài liệu; `DELETE /workspaces/:workspaceId/knowledge/documents/:documentId` xoá tài liệu và các chunk. Dùng `POST /workspaces/:workspaceId/knowledge/search` với `{ "query": "...", "limit": 5 }` để thử retrieval trước khi chat. Hiện tại ingestion nhận text qua API; chưa hỗ trợ upload/PDF.
 
 `name` của workspace và hội thoại dài tối đa 200 ký tự. Danh sách workspace sắp theo `createdAt` giảm dần. Danh sách hội thoại sắp theo `updatedAt` giảm dần. Danh sách message sắp theo `createdAt` tăng dần.
 

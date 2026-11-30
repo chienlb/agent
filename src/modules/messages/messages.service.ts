@@ -6,6 +6,9 @@ import {
 } from '@nestjs/common';
 import { LlmService } from '../../ai/llm/application/llm.service.js';
 import type { LlmProvider } from '../../ai/llm/application/providers.js';
+import { ContextBuilderService } from '../../ai/context/context-builder.service.js';
+import { KnowledgeService } from '../../ai/knowledge/application/knowledge.service.js';
+import type { KnowledgeMatch } from '../../ai/knowledge/application/knowledge.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
 import type { MessageRoleName } from './messages.schemas.js';
@@ -45,6 +48,8 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly llm: LlmService,
+    private readonly contextBuilder: ContextBuilderService,
+    private readonly knowledge: KnowledgeService,
     private readonly usage: UsageService,
   ) {}
 
@@ -67,11 +72,15 @@ export class MessagesService {
     try {
       const history = await this.list(userId, workspaceId, conversationId);
       usageRequestId = await this.usage.reserveRequest(userId);
+      const sources = await this.knowledge.search(userId, workspaceId, content);
       const answer = await this.llm.complete(
-        history.map((message) => ({
-          role: message.role,
-          content: message.content,
-        })),
+        this.contextBuilder.buildChatTurns(
+          history.map((message) => ({
+            role: message.role,
+            content: message.content,
+          })),
+          sources,
+        ),
         provider,
       );
       await this.usage.completeRequest(
@@ -123,12 +132,14 @@ export class MessagesService {
     try {
       const history = await this.list(userId, workspaceId, conversationId);
       usageRequestId = await this.usage.reserveRequest(userId);
+      const sources = await this.knowledge.search(userId, workspaceId, content);
       return this.streamPreparedReply(
         userId,
         workspaceId,
         conversationId,
         user,
         history,
+        sources,
         provider,
         usageRequestId,
       );
@@ -152,6 +163,7 @@ export class MessagesService {
     conversationId: string,
     user: MessageView,
     history: readonly MessageView[],
+    sources: readonly KnowledgeMatch[],
     requestedProvider: LlmProvider | undefined,
     usageRequestId: string,
   ): AsyncGenerator<string> {
@@ -163,10 +175,13 @@ export class MessagesService {
     try {
       yield sse('start', { user });
       for await (const event of this.llm.stream(
-        history.map((message) => ({
-          role: message.role,
-          content: message.content,
-        })),
+        this.contextBuilder.buildChatTurns(
+          history.map((message) => ({
+            role: message.role,
+            content: message.content,
+          })),
+          sources,
+        ),
         requestedProvider,
       )) {
         if (event.type === 'provider') {
