@@ -44,6 +44,8 @@ Thành công trả `{ success, data, meta.geoip }`. Lỗi trả `{ success: fals
 
 Đăng ký (`POST /auth/register`, mật khẩu từ 8 ký tự) và đăng nhập (`POST /auth/login`) trả user, access token và refresh token. `POST /auth/refresh` nhận `refreshToken`. `POST /auth/logout` nhận `refreshToken` và trả 204. `GET /auth/me` trả `{ id, email }`.
 
+Studio cũng hỗ trợ đăng nhập bằng GitHub qua `GET /auth/github`. Tạo OAuth App trên GitHub với callback URL `http://localhost:3001/auth/github/callback` nếu app chạy cổng 3001, rồi đặt `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` và `GITHUB_CALLBACK_URL` trong `.env`.
+
 Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về workspace đó. Message thuộc về hội thoại đó. Bản ghi của người khác trả 404, cùng câu với bản ghi không tồn tại.
 
 | Việc | Route |

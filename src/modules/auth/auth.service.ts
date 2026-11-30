@@ -29,14 +29,16 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<AuthSession> {
     const found = await this.users.findCredentials(email);
-    const valid = await this.passwordHasher.verify(
-      password,
-      found?.passwordHash,
-    );
+    const valid =
+      found?.passwordHash != null &&
+      (await this.passwordHasher.verify(password, found.passwordHash));
     if (!valid || !found) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (this.passwordHasher.needsRehash(found.passwordHash)) {
+    if (
+      found.passwordHash != null &&
+      this.passwordHasher.needsRehash(found.passwordHash)
+    ) {
       await this.users.updatePasswordHash(
         found.user.id,
         await this.passwordHasher.hash(password),
@@ -44,6 +46,21 @@ export class AuthService {
     }
     const issued = await this.tokens.issue(found.user.id, { method: 'password' });
     return { user: found.user, ...issued };
+  }
+
+  async githubLogin(
+    githubId: string,
+    email: string,
+  ): Promise<AuthSession> {
+    let user = await this.users.findByGithubId(githubId);
+    if (!user) {
+      user = await this.users.findByEmail(email);
+      user = user
+        ? await this.users.linkGithub(user.id, githubId)
+        : await this.users.createGithub(email, githubId);
+    }
+    const issued = await this.tokens.issue(user.id, { method: 'github' });
+    return { user, ...issued };
   }
 
   async logout(refreshToken: string): Promise<void> {

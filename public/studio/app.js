@@ -56,6 +56,14 @@ boot();
 
 async function boot() {
   render();
+  const oauthError = new URLSearchParams(window.location.search).get('github_error');
+  if (oauthError) {
+    const message =
+      new URLSearchParams(window.location.search).get('message') ||
+      'Đăng nhập GitHub thất bại';
+    showError(new Error(decodeURIComponent(message)));
+    window.history.replaceState(null, '', '/studio');
+  }
   if (!state.session) {
     return;
   }
@@ -538,6 +546,22 @@ function clearNotice() {
 
 function loadSession() {
   try {
+    if (window.location.hash.startsWith('#accessToken=')) {
+      const oauth = new URLSearchParams(window.location.hash.slice(1));
+      const accessToken = oauth.get('accessToken');
+      const refreshToken = oauth.get('refreshToken');
+      if (accessToken && refreshToken) {
+        const session = {
+          accessToken,
+          refreshToken,
+          email: oauth.get('email') || '',
+          expiresIn: Number(oauth.get('expiresIn') || '0'),
+        };
+        sessionStorage.setItem(storageKey, JSON.stringify(session));
+        window.history.replaceState(null, '', '/studio');
+        return session;
+      }
+    }
     return JSON.parse(sessionStorage.getItem(storageKey) || 'null');
   } catch {
     return null;

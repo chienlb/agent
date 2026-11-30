@@ -42,6 +42,10 @@ export const envSchema = z.object({
   GEMINI_API_KEY: optionalSecret,
   GROQ_API_KEY: optionalSecret,
 
+  GITHUB_CLIENT_ID: optionalSecret,
+  GITHUB_CLIENT_SECRET: optionalSecret,
+  GITHUB_CALLBACK_URL: z.string().url().optional(),
+
   OBSERVE_APP_KEY: optionalSecret,
   OBSERVE_APP_SECRET: optionalSecret,
 });

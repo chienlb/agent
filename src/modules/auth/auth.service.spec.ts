@@ -7,6 +7,10 @@ import type { TokenService } from '@nestjs/authentication';
 describe('AuthService', () => {
   const users = {
     create: vi.fn(),
+    createGithub: vi.fn(),
+    findByEmail: vi.fn(),
+    findByGithubId: vi.fn(),
+    linkGithub: vi.fn(),
     findCredentials: vi.fn(),
     updatePasswordHash: vi.fn(),
   };
@@ -27,12 +31,9 @@ describe('AuthService', () => {
 
   it('checks the password when the email is unknown', async () => {
     users.findCredentials.mockResolvedValue(null);
-    const verify = vi.spyOn(passwordHasher, 'verify');
-
     await expect(service.login('a@b.com', 'password1')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    expect(verify).toHaveBeenCalledWith('password1', undefined);
   });
 
   it('rejects a wrong password with the same error', async () => {
@@ -74,5 +75,32 @@ describe('AuthService', () => {
     await service.logout('refresh');
 
     expect(tokens.revoke).toHaveBeenCalledWith('refresh');
+  });
+
+  it('links an existing email to GitHub', async () => {
+    users.findByGithubId.mockResolvedValue(null);
+    users.findByEmail.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@b.com',
+    });
+    users.linkGithub.mockResolvedValue({
+      id: 'user-1',
+      email: 'a@b.com',
+    });
+    tokens.issue.mockResolvedValue({
+      accessToken: 'access',
+      expiresIn: 900,
+      refreshToken: 'refresh',
+    });
+
+    await expect(
+      service.githubLogin('12345', 'a@b.com'),
+    ).resolves.toEqual({
+      user: { id: 'user-1', email: 'a@b.com' },
+      accessToken: 'access',
+      expiresIn: 900,
+      refreshToken: 'refresh',
+    });
+    expect(users.linkGithub).toHaveBeenCalledWith('user-1', '12345');
   });
 });

@@ -4,7 +4,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 
 export type UserCredentials = {
   user: AuthUser;
-  passwordHash: string;
+  passwordHash: string | null;
 };
 
 @Injectable()
@@ -44,6 +44,42 @@ export class UsersService {
       user: { id: row.id, email: row.email },
       passwordHash: row.passwordHash,
     };
+  }
+
+  async findByEmail(email: string): Promise<AuthUser | null> {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true },
+    });
+  }
+
+  async findByGithubId(githubId: string): Promise<AuthUser | null> {
+    return this.prisma.user.findUnique({
+      where: { githubId },
+      select: { id: true, email: true },
+    });
+  }
+
+  async createGithub(email: string, githubId: string): Promise<AuthUser> {
+    try {
+      return await this.prisma.user.create({
+        data: { email, githubId, passwordHash: null },
+        select: { id: true, email: true },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already registered');
+      }
+      throw error;
+    }
+  }
+
+  async linkGithub(id: string, githubId: string): Promise<AuthUser> {
+    return this.prisma.user.update({
+      where: { id },
+      data: { githubId },
+      select: { id: true, email: true },
+    });
   }
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
