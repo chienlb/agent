@@ -31,12 +31,15 @@ Key model để trống thì provider đó không được gọi:
 | `ANTHROPIC_API_KEY` | `claude-haiku-5-5`    |
 | `GEMINI_API_KEY`    | `gemini-4-hydrogen`   |
 | `GROQ_API_KEY`      | `openai/gpt-oss-120b` |
+| `YDC_API_KEY`      | You.com Research API (`lite`) |
 
 `OPENAI_API_KEY` cũng được dùng cho embedding workspace knowledge với `text-embedding-3-small`. Nội dung chunk và câu hỏi được gửi tới OpenAI để tạo embedding; chỉ đưa dữ liệu bạn được phép chia sẻ. Chi phí embedding do OpenAI tính riêng và hiện chưa nằm trong phần chi phí ước tính của `GET /usage`.
 
-Bỏ trống `provider` thì reply dùng key đầu tiên có giá trị, theo thứ tự OpenAI, Anthropic, Gemini, Groq. Gọi đúng tên mà key trống trả 503. Không key nào có giá trị cũng trả 503. Model lỗi hoặc trả nội dung rỗng thì 502, và câu của người dùng không được giữ lại.
+Bỏ trống `provider` thì reply dùng key đầu tiên có giá trị, theo thứ tự OpenAI, Anthropic, Gemini, Groq, You.com. Gọi đúng tên mà key trống trả 503. Không key nào có giá trị cũng trả 503. Model lỗi hoặc trả nội dung rỗng thì 502, và câu của người dùng không được giữ lại.
 
-Mỗi reply chat giới hạn tổng lịch sử gửi tới provider ở 100.000 ký tự và đầu ra ở 1.024 token. Vượt giới hạn lịch sử trả 413. Studio hiển thị câu trả lời theo thời gian thực; lỗi stream gửi event `error`, không lưu message người dùng nếu provider không hoàn tất thành công.
+You.com chat dùng Research API (`POST https://api.you.com/v1/research`) với `research_effort: "lite"` và `YDC_API_KEY` trong header `X-API-Key`. API trả câu trả lời có trích dẫn theo dạng đầy đủ, nên luồng chat chỉ gửi kết quả sau khi nghiên cứu xong, không stream token trực tiếp; usage token cũng không được Research API báo cáo. Nội dung request tối đa 40.000 ký tự. Live web search độc lập có thể gọi `POST /workspaces/:workspaceId/knowledge/you-search` với `{ "query": "...", "limit": 5 }`. You.com Research hiện không hỗ trợ tool-calling của Agent, nên không xuất hiện trong bộ chọn provider Agent.
+
+Mỗi reply chat giới hạn tổng lịch sử ở 100.000 ký tự và đầu ra ở 1.024 token cho OpenAI, Anthropic, Gemini và Groq. You.com Research giới hạn request ở 40.000 ký tự và trả câu trả lời đầy đủ sau khi nghiên cứu xong; không có token usage hoặc giới hạn đầu ra tương ứng từ API này. Vượt giới hạn trả 413. Studio hiển thị câu trả lời theo thời gian thực với các provider stream; lỗi stream gửi event `error`, không lưu message người dùng nếu provider không hoàn tất thành công.
 
 `CORS_ORIGINS` là danh sách origin, cách nhau bởi dấu phẩy. Để trống thì trình duyệt khác origin không gọi được. `THROTTLE_LIMIT` là số request mỗi 60 giây, theo user đã đăng nhập hoặc theo IP.
 
@@ -61,7 +64,7 @@ Workspace thuộc về user đang đăng nhập. Hội thoại thuộc về work
 | Message   | `POST /workspaces/:workspaceId/conversations/:conversationId/messages`, `GET` danh sách, `GET /:id`, `PATCH /:id`, `DELETE /:id` |
 | Reply     | `POST .../messages/reply`, `POST .../messages/reply/stream`                                                                      |
 | Usage     | `GET /usage`                                                                                                                     |
-| Knowledge | `POST /workspaces/:workspaceId/knowledge/documents`, `GET` danh sách, `DELETE /documents/:documentId`, `POST /search`            |
+| Knowledge | `POST /workspaces/:workspaceId/knowledge/documents`, `GET` danh sách, `DELETE /documents/:documentId`, `POST /search`, `POST /you-search` |
 
 `POST .../messages/reply/stream` trả Server-Sent Events (`start`, `provider`, `delta`, `done`, `error`) để giao diện hiển thị token khi sinh. Route JSON `POST .../messages/reply` tiếp tục được hỗ trợ và dùng cùng quota. Provider usage được ghi sau khi hoàn tất; nếu provider không trả usage metadata (hoặc stream bị ngắt trước metadata cuối), request vẫn được đếm nhưng token và chi phí có thể không có.
 

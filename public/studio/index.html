@@ -16,7 +16,7 @@
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow">Studio</p>
-          <h1>Một câu hỏi.<br />Bốn cách<br />trả lời.</h1>
+          <h1>Một câu hỏi.<br />Năm cách<br />trả lời.</h1>
           <p class="lede">
             Đăng nhập, mở một hội thoại, rồi gửi câu. trace lưu lời của bạn và
             câu trả lời của model trên cùng một luồng.
@@ -67,6 +67,12 @@
             <span class="tile-index">04</span>
             <strong>Groq</strong>
             <span class="tile-model">openai/gpt-oss-120b</span>
+            <span class="playhead"></span>
+          </button>
+          <button class="tile tile-sky" type="button" data-provider="you">
+            <span class="tile-index">05</span>
+            <strong>You.com</strong>
+            <span class="tile-model">Research API · Lite</span>
             <span class="playhead"></span>
           </button>
         </div>
@@ -167,13 +173,14 @@
                 <button class="chip" type="button" data-provider="anthropic">Anthropic</button>
                 <button class="chip" type="button" data-provider="gemini">Gemini</button>
                 <button class="chip" type="button" data-provider="groq">Groq</button>
+                <button class="chip" type="button" data-provider="you">You.com</button>
               </div>
               <div class="composer-row">
                 <label class="sr" for="draft">Nội dung</label>
                 <textarea id="draft" rows="2" maxlength="100000" placeholder="Viết một câu…"></textarea>
                 <button class="pill pill-dark" id="send" type="submit">Gửi</button>
               </div>
-              <p class="hint">Trả lời được stream trực tiếp. Mỗi reply tối đa 100.000 ký tự lịch sử và 1.024 token đầu ra.</p>
+              <p class="hint">Các provider thường stream trực tiếp (tối đa 1.024 token đầu ra); You.com Research trả kết quả đầy đủ sau khi hoàn tất. Lịch sử tối đa 100.000 ký tự, You.com tối đa 40.000.</p>
             </form>
           </div>
         </div>

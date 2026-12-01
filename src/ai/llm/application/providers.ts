@@ -1,4 +1,10 @@
-export const llmProviders = ['openai', 'anthropic', 'gemini', 'groq'] as const;
+export const llmProviders = [
+  'openai',
+  'anthropic',
+  'gemini',
+  'groq',
+  'you',
+] as const;
 
 export type LlmProvider = (typeof llmProviders)[number];
 
@@ -7,6 +13,7 @@ export const llmProviderLabel: Record<LlmProvider, string> = {
   anthropic: 'Anthropic',
   gemini: 'Gemini',
   groq: 'Groq',
+  you: 'You.com',
 };
 
 const llmProviderEnv: Record<LlmProvider, string> = {
@@ -14,6 +21,7 @@ const llmProviderEnv: Record<LlmProvider, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
   gemini: 'GEMINI_API_KEY',
   groq: 'GROQ_API_KEY',
+  you: 'YDC_API_KEY',
 };
 
 export const llmProviderModel: Record<LlmProvider, string> = {
@@ -21,6 +29,7 @@ export const llmProviderModel: Record<LlmProvider, string> = {
   anthropic: 'claude-haiku-5-5',
   gemini: 'gemini-4-hydrogen',
   groq: 'openai/gpt-oss-120b',
+  you: 'research-lite',
 };
 
 export function providerEnv(provider: LlmProvider): string {

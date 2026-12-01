@@ -44,6 +44,7 @@ export const envSchema = z.object({
   ANTHROPIC_API_KEY: optionalSecret,
   GEMINI_API_KEY: optionalSecret,
   GROQ_API_KEY: optionalSecret,
+  YDC_API_KEY: optionalSecret,
 
   GITHUB_CLIENT_ID: optionalSecret,
   GITHUB_CLIENT_SECRET: optionalSecret,

@@ -19,10 +19,25 @@ import {
   type SearchKnowledgeBody,
 } from '../knowledge.schemas.js';
 import { KnowledgeService } from '../application/knowledge.service.js';
+import { YouSearchService } from '../application/you-search.service.js';
 
 @Controller('workspaces/:workspaceId/knowledge')
 export class KnowledgeController {
-  constructor(private readonly knowledge: KnowledgeService) {}
+  constructor(
+    private readonly knowledge: KnowledgeService,
+    private readonly youSearch: YouSearchService,
+  ) {}
+
+  @Post('you-search')
+  @HttpCode(200)
+  async youSearchRoute(
+    @CurrentUser() user: AuthUser,
+    @Param('workspaceId', { schema: workspaceIdSchema }) workspaceId: string,
+    @Body({ schema: searchKnowledgeSchema }) body: SearchKnowledgeBody,
+  ) {
+    await this.knowledge.listDocuments(user.id, workspaceId);
+    return this.youSearch.search(body.query, body.limit);
+  }
 
   @Post('documents')
   @HttpCode(201)

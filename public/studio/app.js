@@ -615,6 +615,7 @@ const providerLabel = {
   anthropic: 'Anthropic',
   gemini: 'Gemini',
   groq: 'Groq',
+  you: 'You.com',
 };
 
 function renderThread() {

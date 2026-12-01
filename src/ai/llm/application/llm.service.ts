@@ -22,6 +22,7 @@ import {
 const TIMEOUT_MS = 60_000;
 export const CHAT_MAX_OUTPUT_TOKENS = 1024;
 const CHAT_MAX_INPUT_CHARS = 100_000;
+const YOU_RESEARCH_MAX_INPUT_CHARS = 40_000;
 
 export type ChatTurn = {
   role: 'USER' | 'ASSISTANT' | 'SYSTEM';
@@ -61,6 +62,7 @@ export class LlmService {
       anthropic: this.config.get<string>(providerEnv('anthropic')),
       gemini: this.config.get<string>(providerEnv('gemini')),
       groq: this.config.get<string>(providerEnv('groq')),
+      you: this.config.get<string>(providerEnv('you')),
     };
     const selected = selectProvider(requested, keys);
     if ('error' in selected) {
@@ -125,6 +127,7 @@ export class LlmService {
       anthropic: this.config.get<string>(providerEnv('anthropic')),
       gemini: this.config.get<string>(providerEnv('gemini')),
       groq: this.config.get<string>(providerEnv('groq')),
+      you: this.config.get<string>(providerEnv('you')),
     };
     const selected = selectProvider(requested, keys);
     if ('error' in selected) {
@@ -207,6 +210,9 @@ async function completeWith(
       maxOutputTokens,
     );
   }
+  if (provider === 'you') {
+    return youText(apiKey, messages);
+  }
   if (provider === 'anthropic') {
     return anthropicText(apiKey, messages, maxOutputTokens);
   }
@@ -279,6 +285,64 @@ async function anthropicText(
       .trim(),
     usage: tokenUsage(result.usage.input_tokens, result.usage.output_tokens),
   };
+}
+
+class YouApiError extends Error {
+  constructor(readonly status: number) {
+    super(`You.com API request failed (${status})`);
+  }
+}
+
+type YouChatResponse = {
+  output?: { content?: string; content_type?: string };
+};
+
+async function youText(
+  apiKey: string,
+  messages: readonly ChatTurn[],
+): Promise<{ content: string; usage: ProviderTokenUsage | null }> {
+  const input = messages
+    .map((message) => `${message.role}:\n${message.content}`)
+    .join('\n\n');
+  if (input.length > YOU_RESEARCH_MAX_INPUT_CHARS) {
+    throw new PayloadTooLargeException(
+      `You.com Research input exceeds the ${YOU_RESEARCH_MAX_INPUT_CHARS} character limit`,
+    );
+  }
+  const response = await fetch('https://api.you.com/v1/research', {
+    method: 'POST',
+    headers: {
+      'X-API-Key': apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      input,
+      research_effort: 'lite',
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new YouApiError(response.status);
+
+  const body = (await response.json()) as YouChatResponse;
+  return {
+    content:
+      typeof body.output?.content === 'string'
+        ? body.output.content.trim()
+        : '',
+    usage: null,
+  };
+}
+
+async function* youStream(
+  apiKey: string,
+  messages: readonly ChatTurn[],
+): AsyncGenerator<
+  | { type: 'delta'; text: string }
+  | { type: 'usage'; usage: ProviderTokenUsage | null }
+> {
+  const result = await youText(apiKey, messages);
+  if (result.content) yield { type: 'delta', text: result.content };
+  yield { type: 'usage', usage: result.usage };
 }
 
 async function geminiText(
@@ -364,6 +428,12 @@ async function* streamWith(
       if (typeof text === 'string') yield { type: 'delta', text };
     }
     yield { type: 'usage', usage };
+    return;
+  }
+  if (provider === 'you') {
+    for await (const event of youStream(apiKey, messages)) {
+      yield event;
+    }
     return;
   }
   if (provider === 'anthropic') {
@@ -517,7 +587,9 @@ function isConnectionError(error: unknown): boolean {
     error instanceof Anthropic.APIConnectionError ||
     error instanceof Groq.APIConnectionError ||
     (error instanceof Error &&
-      (error.name === 'AbortError' || error.message === 'fetch failed'))
+      (error.name === 'AbortError' ||
+        error.name === 'TimeoutError' ||
+        error.message === 'fetch failed'))
   );
 }
 
@@ -526,7 +598,8 @@ function providerStatus(error: unknown): number | undefined {
     error instanceof OpenAI.APIError ||
     error instanceof Anthropic.APIError ||
     error instanceof Groq.APIError ||
-    error instanceof ApiError
+    error instanceof ApiError ||
+    error instanceof YouApiError
   ) {
     return error.status ?? 0;
   }

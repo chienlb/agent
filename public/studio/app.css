@@ -9,6 +9,7 @@
   --peach: #ffd3c4;
   --mint: #c9f6d8;
   --butter: #ffe7a3;
+  --sky: #bee8ff;
   --shadow: 0 28px 70px rgba(17, 17, 17, 0.08);
   color: var(--ink);
   background: var(--paper);
@@ -255,7 +256,7 @@ h1 {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -289,6 +290,7 @@ h1 {
 .tile-mint { background: var(--mint); }
 .tile-lavender { background: var(--lavender); }
 .tile-butter { background: var(--butter); }
+.tile-sky { background: var(--sky); }
 
 .tile:hover,
 .tile.is-on {

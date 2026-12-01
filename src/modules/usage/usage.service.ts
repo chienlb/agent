@@ -166,6 +166,7 @@ function estimateCost(
   model: string,
   usage: ProviderTokenUsage,
 ): string | null {
+  if (provider === 'you') return null;
   const rates = agentModels[provider].find((item) => item.id === model);
   if (!rates) return null;
   const cost =

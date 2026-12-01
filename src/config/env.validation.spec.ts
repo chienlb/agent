@@ -23,6 +23,7 @@ describe('envSchema', () => {
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.GEMINI_API_KEY).toBeUndefined();
     expect(env.GROQ_API_KEY).toBeUndefined();
+    expect(env.YDC_API_KEY).toBeUndefined();
   });
 
   it('coerces PORT from a string', () => {
