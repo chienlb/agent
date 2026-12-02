@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { CurrentUser, Public } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { AuthUser } from '../../../modules/auth/auth-user.js';
 import { llmProviders } from '../../llm/application/providers.js';
@@ -24,6 +24,7 @@ export class AgentsController {
   list(@CurrentUser() user: AuthUser) { return this.agents.list(user.id); }
 
   @Get('models')
+  @Public()
   models() { return agentModels; }
 
   @Get(':id')

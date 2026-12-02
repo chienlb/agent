@@ -19,6 +19,12 @@ Mở [http://127.0.0.1:3000/studio](http://127.0.0.1:3000/studio) để đăng k
 
 Bộ request Postman nằm ở `postman/trace.postman_collection.json`.
 
+Tài liệu tích hợp đầy đủ cho FE:
+
+- Swagger UI: `GET /docs`
+- OpenAPI JSON: `GET /docs-json`
+- Tài liệu chi tiết: [`docs/api.md`](docs/api.md)
+
 ## Biến môi trường
 
 `.env.example` là danh sách đủ. Bắt buộc khi chạy: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`.
