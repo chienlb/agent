@@ -37,6 +37,11 @@ export const envSchema = z.object({
     .pipe(
       z.array(z.string().refine(isOrigin, 'must be an origin without a path')),
     ),
+  FRONTEND_URL: z
+    .string()
+    .url()
+    .refine(isOrigin, 'must be an origin without a path')
+    .default('http://localhost:5173'),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   CHAT_MONTHLY_REQUEST_LIMIT: z.coerce.number().int().positive().default(100),
 

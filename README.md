@@ -47,7 +47,7 @@ You.com chat dùng Research API (`POST https://api.you.com/v1/research`) với `
 
 Mỗi reply chat giới hạn tổng lịch sử ở 100.000 ký tự và đầu ra ở 1.024 token cho OpenAI, Anthropic, Gemini và Groq. You.com Research giới hạn request ở 40.000 ký tự và trả câu trả lời đầy đủ sau khi nghiên cứu xong; không có token usage hoặc giới hạn đầu ra tương ứng từ API này. Vượt giới hạn trả 413. Studio hiển thị câu trả lời theo thời gian thực với các provider stream; lỗi stream gửi event `error`, không lưu message người dùng nếu provider không hoàn tất thành công.
 
-`CORS_ORIGINS` là danh sách origin, cách nhau bởi dấu phẩy. Để trống thì trình duyệt khác origin không gọi được. `THROTTLE_LIMIT` là số request mỗi 60 giây, theo user đã đăng nhập hoặc theo IP.
+`CORS_ORIGINS` là danh sách origin, cách nhau bởi dấu phẩy. Để trống thì trình duyệt khác origin không gọi được. `FRONTEND_URL` là origin FE nhận redirect sau OAuth thành công hoặc thất bại; mặc định `http://localhost:5173`. `THROTTLE_LIMIT` là số request mỗi 60 giây, theo user đã đăng nhập hoặc theo IP.
 
 `CHAT_MONTHLY_REQUEST_LIMIT` là số lần gọi chat tối đa mỗi user trong tháng UTC, mặc định `100`. Mỗi lần gọi được chấp nhận đều tính vào quota, kể cả khi provider lỗi. Dùng `GET /usage` để xem request, token provider báo cáo và chi phí ước tính. Chi phí dùng bảng giá model hiện có và không thay thế hoá đơn chính thức của provider.
 

@@ -9,6 +9,7 @@ import type { Request, Response } from 'express';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { firstValueFrom, isObservable, type Observable } from 'rxjs';
 import {
+  getFrontendUrl,
   getConfiguredOAuthSettings,
   getOAuthSettings,
   type OAuthProvider,
@@ -85,7 +86,7 @@ function redirectOAuthError(
     [`${provider}_error`]: String(status),
     message,
   });
-  response.redirect(`/studio?${params.toString()}`);
+  response.redirect(`${getFrontendUrl(config)}?${params.toString()}`);
 }
 
 function prepareOAuthStart(

@@ -17,6 +17,7 @@ describe('envSchema', () => {
     expect(env.PORT).toBe(3000);
     expect(env.JWT_EXPIRES_IN).toBe('15m');
     expect(env.CORS_ORIGINS).toEqual([]);
+    expect(env.FRONTEND_URL).toBe('http://localhost:5173');
     expect(env.THROTTLE_LIMIT).toBe(100);
     expect(env.CHAT_MONTHLY_REQUEST_LIMIT).toBe(100);
     expect(env.OPENAI_API_KEY).toBeUndefined();

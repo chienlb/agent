@@ -156,7 +156,11 @@ Tra thong tin user hien tai.
 - `GET /auth/google`
 - `GET /auth/google/callback`
 
-Dang nhap OAuth redirect ve Studio voi access/refresh token trong URL fragment.
+Dang nhap OAuth redirect ve `FRONTEND_URL` (mac dinh `http://localhost:5173`) voi access/refresh token trong URL fragment. Loi redirect ve cung FE voi query parameter `<provider>_error` va `message`. Vi du success:
+
+```text
+http://localhost:5173#accessToken=...&refreshToken=...&expiresIn=900&email=user@example.com
+```
 
 ## 4. Workspaces
 

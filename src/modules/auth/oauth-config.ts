@@ -8,6 +8,13 @@ export type OAuthSettings = {
   callbackUrl: string;
 };
 
+export function getFrontendUrl(config: ConfigService): string {
+  return (
+    config.get<string>('FRONTEND_URL')?.replace(/\/$/, '') ??
+    'http://localhost:5173'
+  );
+}
+
 export type ConfiguredOAuthSettings = OAuthSettings & {
   clientId: string;
   clientSecret: string;

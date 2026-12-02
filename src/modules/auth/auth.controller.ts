@@ -19,7 +19,11 @@ import {
   GoogleOAuthCallbackGuard,
   GoogleOAuthStartGuard,
 } from './oauth.guards.js';
-import { getOAuthSettings, type OAuthProvider } from './oauth-config.js';
+import {
+  getFrontendUrl,
+  getOAuthSettings,
+  type OAuthProvider,
+} from './oauth-config.js';
 import type { OAuthIdentity } from './oauth-identity.js';
 import {
   loginSchema,
@@ -138,7 +142,7 @@ export class AuthController {
         expiresIn: String(session.expiresIn),
         email: session.user.email,
       });
-      response.redirect(`/studio#${params.toString()}`);
+      response.redirect(`${getFrontendUrl(this.config)}#${params.toString()}`);
     } catch (error) {
       response.clearCookie(`trace.${provider}_state`, {
         path: callbackPath,
@@ -150,7 +154,7 @@ export class AuthController {
         [`${provider}_error`]: String(status),
         message,
       });
-      response.redirect(`/studio?${params.toString()}`);
+      response.redirect(`${getFrontendUrl(this.config)}?${params.toString()}`);
     }
   }
 
